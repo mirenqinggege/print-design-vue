@@ -2,6 +2,8 @@ import { defineConfig } from 'vite'
 import path from 'node:path'
 import electron from 'vite-plugin-electron/simple'
 import vue from '@vitejs/plugin-vue'
+import tailwindcss from '@tailwindcss/vite'
+import VueRouter from 'vue-router/vite'
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -11,7 +13,12 @@ export default defineConfig({
     },
   },
   plugins: [
+    VueRouter({
+      routesFolder: 'src/pages',
+      extensions: ['.vue'],
+    }),
     vue(),
+    tailwindcss(),
     electron({
       main: {
         // Shortcut of `build.lib.entry`.
