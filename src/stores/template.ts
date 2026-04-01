@@ -6,6 +6,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { Template, PaperType, Element } from '@/types'
 import { db } from '@/utils/db'
+import { generateId } from '@/utils/id'
 
 /**
  * 纸张预设配置
@@ -20,13 +21,6 @@ export const PAPER_PRESETS: Record<PaperType, { name: string; width: number; hei
   'label-50x30': { name: '标签 50x30mm', width: 50, height: 30 },
   'label-100x70': { name: '标签 100x70mm', width: 100, height: 70 },
   'custom': { name: '自定义', width: 100, height: 100 },
-}
-
-/**
- * 生成唯一 ID
- */
-function generateId(): string {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 }
 
 /**

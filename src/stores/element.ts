@@ -22,13 +22,7 @@ import type {
   TableStyle,
 } from '@/types'
 import { useTemplateStore } from './template'
-
-/**
- * 生成唯一 ID
- */
-function generateId(): string {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
-}
+import { generateId } from '@/utils/id'
 
 /**
  * 默认文本样式

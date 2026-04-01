@@ -3,15 +3,24 @@
  * 工具栏组件 - 顶部工具栏
  * 包含：保存、预览、打印、导出、撤销/重做等功能
  */
-import { ref } from 'vue'
+import { computed } from 'vue'
+import { useTemplateStore } from '@/stores/template'
 
-const canUndo = ref(false)
-const canRedo = ref(false)
-const templateName = ref('未命名模板')
+const templateStore = useTemplateStore()
 
-function onSave() {
-  // TODO: 保存模板
-  console.log('保存模板')
+const canUndo = false // TODO: 接入历史记录
+const canRedo = false // TODO: 接入历史记录
+
+const templateName = computed({
+  get: () => templateStore.templateName,
+  set: (value) => templateStore.updateTemplateInfo({ name: value }),
+})
+
+const hasTemplate = computed(() => templateStore.hasTemplate)
+const isDirty = computed(() => templateStore.isDirty)
+
+async function onSave() {
+  await templateStore.saveTemplate()
 }
 
 function onPreview() {
@@ -59,11 +68,17 @@ function onZoomOut() {
         v-model="templateName"
         type="text"
         class="px-2 py-1 text-sm border border-transparent hover:border-gray-300 focus:border-blue-500 focus:outline-none rounded"
+        :disabled="!hasTemplate"
       />
+      <span
+        v-if="isDirty"
+        class="text-orange-500 text-sm"
+        title="未保存"
+      >*</span>
     </div>
 
     <!-- 分隔线 -->
-    <div class="w-px h-6 bg-gray-300"></div>
+    <div class="w-px h-6 bg-gray-300" />
 
     <!-- 操作按钮组 -->
     <div class="flex items-center gap-1">
@@ -74,7 +89,13 @@ function onZoomOut() {
         title="撤销 (Ctrl+Z)"
         @click="onUndo"
       >
-        <svg class="w-4 h-4 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg
+          class="w-4 h-4 text-gray-600"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
           <path d="M3 10h10a5 5 0 0 1 5 5v2M3 10l4-4M3 10l4 4" />
         </svg>
       </button>
@@ -84,14 +105,20 @@ function onZoomOut() {
         title="重做 (Ctrl+Y)"
         @click="onRedo"
       >
-        <svg class="w-4 h-4 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg
+          class="w-4 h-4 text-gray-600"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
           <path d="M21 10H11a5 5 0 0 0-5 5v2M21 10l-4-4M21 10l-4 4" />
         </svg>
       </button>
     </div>
 
     <!-- 分隔线 -->
-    <div class="w-px h-6 bg-gray-300"></div>
+    <div class="w-px h-6 bg-gray-300" />
 
     <!-- 缩放控制 -->
     <div class="flex items-center gap-1">
@@ -100,7 +127,13 @@ function onZoomOut() {
         title="缩小"
         @click="onZoomOut"
       >
-        <svg class="w-4 h-4 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg
+          class="w-4 h-4 text-gray-600"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
           <circle cx="11" cy="11" r="8" />
           <path d="M21 21l-4.35-4.35M8 11h6" />
         </svg>
@@ -111,7 +144,13 @@ function onZoomOut() {
         title="放大"
         @click="onZoomIn"
       >
-        <svg class="w-4 h-4 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg
+          class="w-4 h-4 text-gray-600"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
           <circle cx="11" cy="11" r="8" />
           <path d="M21 21l-4.35-4.35M11 8v6M8 11h6" />
         </svg>
@@ -121,25 +160,29 @@ function onZoomOut() {
     <!-- 右侧：保存、预览、打印、导出 -->
     <div class="ml-auto flex items-center gap-2">
       <button
-        class="px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 rounded border border-gray-300"
+        class="px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 rounded border border-gray-300 disabled:opacity-50"
+        :disabled="!hasTemplate"
         @click="onSave"
       >
         保存
       </button>
       <button
-        class="px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 rounded border border-gray-300"
+        class="px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 rounded border border-gray-300 disabled:opacity-50"
+        :disabled="!hasTemplate"
         @click="onPreview"
       >
         预览
       </button>
       <button
-        class="px-3 py-1.5 text-sm text-white bg-blue-500 hover:bg-blue-600 rounded"
+        class="px-3 py-1.5 text-sm text-white bg-blue-500 hover:bg-blue-600 rounded disabled:opacity-50"
+        :disabled="!hasTemplate"
         @click="onPrint"
       >
         打印
       </button>
       <button
-        class="px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 rounded border border-gray-300"
+        class="px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 rounded border border-gray-300 disabled:opacity-50"
+        :disabled="!hasTemplate"
         @click="onExport"
       >
         导出
