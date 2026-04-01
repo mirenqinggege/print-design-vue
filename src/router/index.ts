@@ -3,7 +3,13 @@ import { routes, handleHotUpdate } from 'vue-router/auto-routes'
 
 const router = createRouter({
   history: createWebHashHistory(),
-  routes,
+  routes: [
+    {
+      path: '/',
+      redirect: '/designer',
+    },
+    ...routes,
+  ],
 })
 
 if (import.meta.hot) {
