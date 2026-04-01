@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 
 const require = createRequire(import.meta.url)
+// require is used for CommonJS interop in Electron
+void require
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 // The built directory structure

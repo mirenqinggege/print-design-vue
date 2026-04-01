@@ -188,7 +188,7 @@ export interface TableElement extends BaseElement {
   type: 'table'
   columns: TableColumn[]
   headerRow?: TableRow // 表头行（可选，默认使用 columns 生成）
-  dataBinding?: TableDataBinding // 绑定数据数组
+  tableDataBinding?: TableDataBinding // 绑定数据数组（使用不同属性名避免与 BaseElement 冲突）
   style: TableStyle
 }
 
