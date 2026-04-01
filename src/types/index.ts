@@ -183,8 +183,9 @@ export interface LineStyle {
 
 /**
  * 表格元素
+ * 注意：表格的 dataBinding 是 TableDataBinding 类型，与普通元素的 DataBinding 不同
  */
-export interface TableElement extends BaseElement {
+export interface TableElement extends Omit<BaseElement, 'dataBinding'> {
   type: 'table'
   columns: TableColumn[]
   headerRow?: TableRow // 表头行（可选，默认使用 columns 生成）
