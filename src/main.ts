@@ -5,21 +5,26 @@ import './style.css'
 import App from './App.vue'
 import { db } from './utils/db'
 
-const app = createApp(App)
+async function bootstrap() {
+  // 先初始化 IndexedDB
+  try {
+    await db.init()
+    console.log('IndexedDB 初始化成功')
+  } catch (error) {
+    console.error('IndexedDB 初始化失败:', error)
+  }
 
-app.use(createPinia())
-app.use(router)
+  const app = createApp(App)
 
-// 初始化 IndexedDB
-db.init().then(() => {
-  console.log('IndexedDB 初始化成功')
-}).catch((error) => {
-  console.error('IndexedDB 初始化失败:', error)
-})
+  app.use(createPinia())
+  app.use(router)
 
-app.mount('#app').$nextTick(() => {
-  // Use contextBridge
-  window.ipcRenderer.on('main-process-message', (_event, message) => {
-    console.log(message)
+  app.mount('#app').$nextTick(() => {
+    // Use contextBridge
+    window.ipcRenderer.on('main-process-message', (_event, message) => {
+      console.log(message)
+    })
   })
-})
+}
+
+bootstrap()

@@ -63,11 +63,15 @@ class TemplateDB {
   }
 
   /**
-   * 确保数据库已初始化
+   * 异步确保数据库已初始化
    */
-  private ensureDb(): IDBDatabase {
+  private async ensureDbAsync(): Promise<IDBDatabase> {
     if (!this.db) {
-      throw new Error('数据库未初始化，请先调用 init()')
+      // 尝试初始化
+      await this.init()
+    }
+    if (!this.db) {
+      throw new Error('数据库初始化失败')
     }
     return this.db
   }
@@ -78,7 +82,7 @@ class TemplateDB {
    * 保存模板（新增或更新）
    */
   async saveTemplate(template: Template): Promise<void> {
-    const db = this.ensureDb()
+    const db = await this.ensureDbAsync()
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(STORES.templates, 'readwrite')
       const store = transaction.objectStore(STORES.templates)
@@ -98,7 +102,7 @@ class TemplateDB {
    * 获取单个模板
    */
   async getTemplate(id: string): Promise<Template | null> {
-    const db = this.ensureDb()
+    const db = await this.ensureDbAsync()
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(STORES.templates, 'readonly')
       const store = transaction.objectStore(STORES.templates)
@@ -118,7 +122,7 @@ class TemplateDB {
    * 获取所有模板列表
    */
   async listTemplates(): Promise<Template[]> {
-    const db = this.ensureDb()
+    const db = await this.ensureDbAsync()
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(STORES.templates, 'readonly')
       const store = transaction.objectStore(STORES.templates)
@@ -138,7 +142,7 @@ class TemplateDB {
    * 删除模板
    */
   async deleteTemplate(id: string): Promise<void> {
-    const db = this.ensureDb()
+    const db = await this.ensureDbAsync()
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(STORES.templates, 'readwrite')
       const store = transaction.objectStore(STORES.templates)
@@ -160,7 +164,7 @@ class TemplateDB {
    * 保存数据源
    */
   async saveDataSource(dataSource: DataSource): Promise<void> {
-    const db = this.ensureDb()
+    const db = await this.ensureDbAsync()
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(STORES.dataSources, 'readwrite')
       const store = transaction.objectStore(STORES.dataSources)
@@ -180,7 +184,7 @@ class TemplateDB {
    * 获取单个数据源
    */
   async getDataSource(id: string): Promise<DataSource | null> {
-    const db = this.ensureDb()
+    const db = await this.ensureDbAsync()
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(STORES.dataSources, 'readonly')
       const store = transaction.objectStore(STORES.dataSources)
@@ -200,7 +204,7 @@ class TemplateDB {
    * 获取所有数据源列表
    */
   async listDataSources(): Promise<DataSource[]> {
-    const db = this.ensureDb()
+    const db = await this.ensureDbAsync()
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(STORES.dataSources, 'readonly')
       const store = transaction.objectStore(STORES.dataSources)
@@ -220,7 +224,7 @@ class TemplateDB {
    * 删除数据源
    */
   async deleteDataSource(id: string): Promise<void> {
-    const db = this.ensureDb()
+    const db = await this.ensureDbAsync()
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(STORES.dataSources, 'readwrite')
       const store = transaction.objectStore(STORES.dataSources)
@@ -242,7 +246,7 @@ class TemplateDB {
    * 保存设置
    */
   async saveSetting<T>(key: string, value: T): Promise<void> {
-    const db = this.ensureDb()
+    const db = await this.ensureDbAsync()
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(STORES.settings, 'readwrite')
       const store = transaction.objectStore(STORES.settings)
@@ -262,7 +266,7 @@ class TemplateDB {
    * 获取设置
    */
   async getSetting<T>(key: string): Promise<T | null> {
-    const db = this.ensureDb()
+    const db = await this.ensureDbAsync()
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(STORES.settings, 'readonly')
       const store = transaction.objectStore(STORES.settings)
