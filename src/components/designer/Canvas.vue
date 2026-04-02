@@ -3,8 +3,8 @@
  * 画布组件 - 中间画布区域
  * 支持拖拽放置元素、网格背景、元素渲染
  */
-import { computed } from 'vue'
-import type { ElementType } from '@/types'
+import { computed, ref } from 'vue'
+import type { ElementType, Element } from '@/types'
 import { useTemplateStore } from '@/stores/template'
 import { useElementStore } from '@/stores/element'
 
@@ -13,6 +13,12 @@ const elementStore = useElementStore()
 
 const scale = 4 // 1mm = 4px 用于预览
 const gridSize = 5 // 网格大小 mm
+
+// 拖拽状态
+const isDragging = ref(false)
+const dragStartPos = ref({ x: 0, y: 0 })
+const elementStartPos = ref({ x: 0, y: 0 })
+const draggingElementId = ref<string | null>(null)
 
 // 画布像素尺寸
 const canvasStyle = computed(() => {
@@ -70,6 +76,61 @@ function clearSelection() {
 function isSelected(id: string): boolean {
   return elementStore.selectedElementIds.has(id)
 }
+
+// 开始拖拽元素
+function startDrag(el: Element, event: MouseEvent) {
+  if (el.locked) return
+
+  event.stopPropagation()
+  isDragging.value = true
+  draggingElementId.value = el.id
+
+  // 记录鼠标起始位置
+  dragStartPos.value = { x: event.clientX, y: event.clientY }
+  // 记录元素起始位置
+  elementStartPos.value = { x: el.x, y: el.y }
+
+  // 选中元素
+  elementStore.selectElement(el.id, event.ctrlKey || event.metaKey)
+
+  // 添加全局事件监听
+  document.addEventListener('mousemove', onDragMove)
+  document.addEventListener('mouseup', onDragEnd)
+}
+
+// 拖拽移动
+function onDragMove(event: MouseEvent) {
+  if (!isDragging.value || !draggingElementId.value) return
+
+  const element = elementStore.getElement(draggingElementId.value!)
+  if (!element) return
+
+  // 计算移动距离（像素 -> mm）
+  const dx = (event.clientX - dragStartPos.value.x) / scale
+  const dy = (event.clientY - dragStartPos.value.y) / scale
+
+  // 获取画布尺寸
+  const { width: canvasWidth, height: canvasHeight } = templateStore.templateSize
+
+  // 计算新位置，限制在画布范围内
+  const newX = Math.max(0, Math.min(elementStartPos.value.x + dx, canvasWidth - element.width))
+  const newY = Math.max(0, Math.min(elementStartPos.value.y + dy, canvasHeight - element.height))
+
+  elementStore.updateElement(draggingElementId.value, {
+    x: newX,
+    y: newY,
+  })
+}
+
+// 结束拖拽
+function onDragEnd() {
+  isDragging.value = false
+  draggingElementId.value = null
+
+  // 移除全局事件监听
+  document.removeEventListener('mousemove', onDragMove)
+  document.removeEventListener('mouseup', onDragEnd)
+}
 </script>
 
 <template>
@@ -90,7 +151,7 @@ function isSelected(id: string): boolean {
       <div
         v-for="el in elementStore.elements"
         :key="el.id"
-        class="absolute cursor-move"
+        class="absolute cursor-move select-none"
         :class="[
           el.locked ? 'pointer-events-none' : '',
           isSelected(el.id) ? 'ring-2 ring-blue-500 ring-offset-1' : 'hover:ring-1 hover:ring-blue-300',
@@ -104,7 +165,8 @@ function isSelected(id: string): boolean {
           transform: `rotate(${el.rotation}deg)`,
           zIndex: el.zIndex,
         }"
-        @click="selectElement(el.id, $event)"
+        @mousedown="startDrag(el, $event)"
+        @click.stop="selectElement(el.id, $event)"
         @mouseenter="elementStore.setHoveredElement(el.id)"
         @mouseleave="elementStore.setHoveredElement(null)"
       >
