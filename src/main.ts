@@ -5,6 +5,18 @@ import './style.css'
 import App from './App.vue'
 import { db } from './utils/db'
 
+// 声明 window.ipcRenderer 类型
+declare global {
+  interface Window {
+    ipcRenderer?: {
+      on(channel: string, listener: (event: unknown, ...args: unknown[]) => void): void
+      off(channel: string, listener: (event: unknown, ...args: unknown[]) => void): void
+      send(channel: string, ...args: unknown[]): void
+      invoke(channel: string, ...args: unknown[]): Promise<unknown>
+    }
+  }
+}
+
 async function bootstrap() {
   // 先初始化 IndexedDB
   try {
@@ -21,7 +33,7 @@ async function bootstrap() {
 
   app.mount('#app').$nextTick(() => {
     // Use contextBridge
-    window.ipcRenderer.on('main-process-message', (_event, message) => {
+    window.ipcRenderer?.on('main-process-message', (_event, message) => {
       console.log(message)
     })
   })

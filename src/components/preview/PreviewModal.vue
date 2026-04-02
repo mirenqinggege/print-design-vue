@@ -1,427 +1,415 @@
+<template>
+  <Teleport to="body">
+    <Transition name="modal">
+      <div v-if="modelValue" class="fixed inset-0 z-50 flex items-center justify-center">
+        <!-- 遮罩层 -->
+        <div class="absolute inset-0 bg-black bg-opacity-50" @click="handleClose"></div>
+
+        <!-- 弹窗内容 -->
+        <div class="relative bg-white rounded-lg shadow-xl w-full max-w-6xl max-h-[90vh] flex flex-col">
+          <!-- 头部 -->
+          <div class="flex items-center justify-between px-6 py-4 border-b">
+            <h2 class="text-xl font-semibold">打印预览 - {{ template?.name }}</h2>
+            <button
+              class="text-gray-400 hover:text-gray-600 transition-colors"
+              @click="handleClose"
+            >
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- 主体内容 -->
+          <div class="flex-1 overflow-hidden flex">
+            <!-- 左侧：预览区域 -->
+            <div class="flex-1 bg-gray-100 overflow-auto p-8">
+              <div
+                class="bg-white shadow-lg mx-auto relative"
+                :style="previewContainerStyle"
+              >
+                <!-- 预览内容 -->
+                <div
+                  v-if="previewData"
+                  class="preview-content"
+                  :style="previewContentStyle"
+                >
+                  <!-- 这里将渲染实际的打印内容 -->
+                  <div ref="previewRef" class="w-full h-full relative">
+                    <!-- 元素渲染 -->
+                    <template v-for="element in template?.elements" :key="element.id">
+                      <PreviewElement
+                        :element="element"
+                        :data="previewData"
+                        :scale="previewScale"
+                      />
+                    </template>
+                  </div>
+                </div>
+
+                <!-- 空状态 -->
+                <div v-else class="flex items-center justify-center h-full text-gray-500">
+                  暂无预览数据
+                </div>
+              </div>
+
+              <!-- 缩放控制 -->
+              <div class="fixed bottom-8 left-1/2 transform -translate-x-1/2 bg-white rounded-full shadow-lg px-4 py-2 flex items-center space-x-4">
+                <button
+                  class="p-1 hover:bg-gray-100 rounded"
+                  @click="decreaseScale"
+                  :disabled="previewScale <= 0.5"
+                >
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" />
+                  </svg>
+                </button>
+                <span class="text-sm font-medium min-w-[60px] text-center">{{ Math.round(previewScale * 100) }}%</span>
+                <button
+                  class="p-1 hover:bg-gray-100 rounded"
+                  @click="increaseScale"
+                  :disabled="previewScale >= 2"
+                >
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- 右侧：数据选择和打印设置 -->
+            <div class="w-80 border-l flex flex-col bg-white">
+              <!-- 数据选择 -->
+              <div class="p-4 border-b">
+                <h3 class="text-sm font-medium text-gray-700 mb-3">预览数据</h3>
+                <select
+                  v-model="selectedDataIndex"
+                  class="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option v-for="(item, index) in dataList" :key="index" :value="index">
+                    {{ getItemDisplayText(item, index) }}
+                  </option>
+                </select>
+                <p class="text-xs text-gray-500 mt-2">
+                  共 {{ dataList.length }} 条数据
+                </p>
+              </div>
+
+              <!-- 打印设置 -->
+              <div class="flex-1 overflow-y-auto">
+                <PrintSettings
+                  ref="printSettingsRef"
+                  :is-printing="isPrinting"
+                  @print="handlePrint"
+                  @export-pdf="handleExportPDF"
+                />
+              </div>
+
+              <!-- 批量打印按钮 -->
+              <div class="p-4 border-t">
+                <button
+                  class="w-full px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500"
+                  @click="showBatchPrintModal = true"
+                >
+                  批量打印 ({{ dataList.length }})
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Transition>
+
+    <!-- 批量打印弹窗 -->
+    <BatchPrintModal
+      v-model="showBatchPrintModal"
+      :template="template"
+      :data-list="dataList"
+      :display-field="displayField"
+      @complete="handleBatchComplete"
+      @cancel="handleBatchCancel"
+    />
+  </Teleport>
+</template>
+
 <script setup lang="ts">
-/**
- * 打印预览弹窗组件
- * 显示渲染后的模板效果，支持翻页查看和导出
- */
-import { ref, computed, watch, nextTick } from 'vue'
-import type { Template } from '@/types'
-import { renderTemplate } from '@/services/canvasRenderer'
-import { exportToPDFBatch } from '@/utils/export/pdfExport'
-import { exportToImageBatch, type ImageFormat } from '@/utils/export/imageExport'
+import { ref, computed, watch } from 'vue'
+import type { CSSProperties } from 'vue'
+import { printService } from '@/services/printService'
+import type { Template, PrintConfig } from '@/types'
+import type { PrintSettings as PrintSettingsType } from './PrintSettings.vue'
+import PrintSettings from './PrintSettings.vue'
+import BatchPrintModal from './BatchPrintModal.vue'
+import PreviewElement from './PreviewElement.vue'
 
 const props = defineProps<{
   modelValue: boolean
   template: Template | null
-  dataArray: Record<string, any>[]
+  dataList: Record<string, any>[]
+  displayField?: string
 }>()
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void
 }>()
 
-// ==================== 状态 ====================
+// 引用
+const printSettingsRef = ref<InstanceType<typeof PrintSettings>>()
+const previewRef = ref<HTMLElement>()
 
-/** 当前页码 */
-const currentPage = ref(1)
+// 状态
+const selectedDataIndex = ref(0)
+const previewScale = ref(1)
+const isPrinting = ref(false)
+const showBatchPrintModal = ref(false)
 
-/** 是否正在加载 */
-const isLoading = ref(false)
-
-/** 是否正在导出 */
-const isExporting = ref(false)
-
-/** 导出消息 */
-const exportMessage = ref('')
-
-/** 预览容器引用 */
-const previewContainerRef = ref<HTMLDivElement | null>(null)
-
-/** 当前预览的 HTML */
-const previewHtml = ref('')
-
-// ==================== 计算属性 ====================
-
-/** 总页数 */
-const totalPages = computed(() => {
-  return Math.max(1, props.dataArray.length)
+// 计算属性
+const previewData = computed(() => {
+  if (props.dataList.length === 0) return null
+  return props.dataList[selectedDataIndex.value] || props.dataList[0]
 })
 
-/** 是否有数据 */
-const hasData = computed(() => props.dataArray.length > 0)
+const previewContainerStyle = computed<CSSProperties>(() => {
+  if (!props.template) return {}
 
-/** 当前页数据 */
-const currentData = computed(() => {
-  if (!hasData.value) return {}
-  return props.dataArray[currentPage.value - 1] || {}
-})
+  const width = props.template.width * 3.78 * previewScale.value // mm to px (approximate)
+  const height = props.template.height * 3.78 * previewScale.value
 
-/** 是否可以上一页 */
-const canPrevPage = computed(() => currentPage.value > 1)
-
-/** 是否可以下一页 */
-const canNextPage = computed(() => currentPage.value < totalPages.value)
-
-/** 预览尺寸 */
-const previewSize = computed(() => {
-  if (!props.template) return { width: 0, height: 0 }
-  // 使用 1.5 倍缩放进行预览
-  const scale = 1.5
-  const MM_TO_PX = 3.7795275591
   return {
-    width: props.template.width * MM_TO_PX * scale,
-    height: props.template.height * MM_TO_PX * scale,
+    width: `${width}px`,
+    height: `${height}px`,
+    minWidth: `${width}px`,
+    minHeight: `${height}px`
   }
 })
 
-// ==================== 方法 ====================
+const previewContentStyle = computed<CSSProperties>(() => {
+  if (!props.template) return {}
+
+  return {
+    width: '100%',
+    height: '100%',
+    position: 'relative'
+  }
+})
 
 /**
- * 渲染当前页
+ * 获取数据显示文本
  */
-async function renderCurrentPage() {
-  if (!props.template) return
+function getItemDisplayText(item: Record<string, any>, index: number): string {
+  if (props.displayField && item[props.displayField]) {
+    return `#${index + 1} - ${item[props.displayField]}`
+  }
 
-  isLoading.value = true
+  const priorityFields = ['name', 'title', 'orderNo', 'id', 'code']
+  for (const field of priorityFields) {
+    if (item[field]) {
+      return `#${index + 1} - ${item[field]}`
+    }
+  }
+
+  return `数据项 #${index + 1}`
+}
+
+/**
+ * 增加缩放比例
+ */
+function increaseScale() {
+  if (previewScale.value < 2) {
+    previewScale.value = Math.min(2, previewScale.value + 0.1)
+  }
+}
+
+/**
+ * 减少缩放比例
+ */
+function decreaseScale() {
+  if (previewScale.value > 0.5) {
+    previewScale.value = Math.max(0.5, previewScale.value - 0.1)
+  }
+}
+
+/**
+ * 处理打印
+ */
+async function handlePrint(settings: PrintSettingsType) {
+  if (!props.template || !previewData.value) return
+
+  isPrinting.value = true
 
   try {
-    // 使用 requestAnimationFrame 确保 UI 更新
-    await nextTick()
+    const printConfig: PrintConfig = {
+      copies: settings.copies,
+      paperSize: getPaperDimensions(settings.paperSize),
+      orientation: settings.orientation,
+      margins: { ...settings.margins }
+    }
 
-    // 渲染模板
-    const html = await renderTemplate(props.template, currentData.value, {
-      scale: 1.5,
-      dpi: 96,
-    })
+    const task = {
+      id: `preview-print-${Date.now()}`,
+      template: props.template,
+      data: previewData.value,
+      config: printConfig
+    }
 
-    previewHtml.value = html
+    const result = await printService.print(task, settings.printer, settings.silent)
+
+    if (result.success) {
+      alert('打印成功')
+    } else {
+      alert(`打印失败: ${result.error}`)
+    }
+  } catch (error) {
+    console.error('打印失败:', error)
+    alert('打印失败')
   } finally {
-    isLoading.value = false
+    isPrinting.value = false
   }
 }
 
 /**
- * 上一页
+ * 处理导出 PDF
  */
-function prevPage() {
-  if (canPrevPage.value) {
-    currentPage.value--
-    renderCurrentPage()
+async function handleExportPDF(settings: PrintSettingsType) {
+  if (!props.template || !previewData.value) return
+
+  isPrinting.value = true
+
+  try {
+    const printConfig: PrintConfig = {
+      copies: 1,
+      paperSize: getPaperDimensions(settings.paperSize),
+      orientation: settings.orientation,
+      margins: { ...settings.margins }
+    }
+
+    const task = {
+      id: `preview-pdf-${Date.now()}`,
+      template: props.template,
+      data: previewData.value,
+      config: printConfig
+    }
+
+    const result = await printService.printToPDF(task)
+
+    if (result.success && result.data) {
+      // 下载 PDF - 将 Uint8Array 转换为 ArrayBuffer
+      const arrayBuffer = result.data.buffer.slice(
+        result.data.byteOffset,
+        result.data.byteOffset + result.data.byteLength
+      ) as ArrayBuffer
+      const blob = new Blob([arrayBuffer], { type: 'application/pdf' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${props.template.name}_${Date.now()}.pdf`
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+    } else {
+      alert(`导出 PDF 失败: ${result.error}`)
+    }
+  } catch (error) {
+    console.error('导出 PDF 失败:', error)
+    alert('导出 PDF 失败')
+  } finally {
+    isPrinting.value = false
   }
 }
 
 /**
- * 下一页
+ * 获取纸张尺寸
  */
-function nextPage() {
-  if (canNextPage.value) {
-    currentPage.value++
-    renderCurrentPage()
+function getPaperDimensions(paperSize: string): { width: number; height: number } {
+  const dimensions: Record<string, { width: number; height: number }> = {
+    a4: { width: 210, height: 297 },
+    a5: { width: 148, height: 210 },
+    letter: { width: 216, height: 279 },
+    'thermal-80': { width: 80, height: 200 },
+    'thermal-58': { width: 58, height: 200 },
+    'label-40x30': { width: 40, height: 30 },
+    'label-50x30': { width: 50, height: 30 },
+    'label-100x70': { width: 100, height: 70 }
   }
+
+  if (paperSize === 'custom') {
+    // 使用模板尺寸
+    return {
+      width: props.template?.width || 210,
+      height: props.template?.height || 297
+    }
+  }
+
+  return dimensions[paperSize] || dimensions.a4
 }
 
 /**
- * 跳转到指定页
+ * 批量打印完成
  */
-function goToPage(page: number) {
-  if (page >= 1 && page <= totalPages.value) {
-    currentPage.value = page
-    renderCurrentPage()
-  }
+function handleBatchComplete(results: any[]) {
+  const successCount = results.filter(r => r.success).length
+  alert(`批量打印完成: ${successCount}/${results.length} 成功`)
 }
 
-// 导出给模板使用
-defineExpose({ goToPage })
+/**
+ * 批量打印取消
+ */
+function handleBatchCancel() {
+  console.log('批量打印已取消')
+}
 
 /**
  * 关闭弹窗
  */
-function close() {
+function handleClose() {
   emit('update:modelValue', false)
 }
 
-/**
- * 导出 PDF
- */
-async function exportPDF() {
-  if (!props.template || isExporting.value) return
-
-  isExporting.value = true
-  exportMessage.value = '正在生成 PDF...'
-
-  try {
-    const dataToExport = hasData.value ? props.dataArray : [{}]
-    await exportToPDFBatch(props.template, dataToExport, {
-      filename: `${props.template.name || 'template'}.pdf`,
-      scale: 2,
-      multiPage: true,
-    })
-    exportMessage.value = 'PDF 导出成功'
-    setTimeout(() => {
-      exportMessage.value = ''
-    }, 2000)
-  } catch (error) {
-    console.error('PDF 导出失败:', error)
-    exportMessage.value = 'PDF 导出失败'
-    setTimeout(() => {
-      exportMessage.value = ''
-    }, 2000)
-  } finally {
-    isExporting.value = false
-  }
-}
-
-/**
- * 导出图片
- */
-async function exportImage(format: ImageFormat = 'png') {
-  if (!props.template || isExporting.value) return
-
-  isExporting.value = true
-  exportMessage.value = `正在生成 ${format.toUpperCase()}...`
-
-  try {
-    const dataToExport = hasData.value ? props.dataArray : [{}]
-    await exportToImageBatch(props.template, dataToExport, {
-      filename: props.template.name || 'template',
-      format,
-      scale: 2,
-    })
-    exportMessage.value = '图片导出成功'
-    setTimeout(() => {
-      exportMessage.value = ''
-    }, 2000)
-  } catch (error) {
-    console.error('图片导出失败:', error)
-    exportMessage.value = '图片导出失败'
-    setTimeout(() => {
-      exportMessage.value = ''
-    }, 2000)
-  } finally {
-    isExporting.value = false
-  }
-}
-
-/**
- * 打印
- */
-function print() {
-  if (!previewContainerRef.value) return
-
-  const printWindow = window.open('', '_blank')
-  if (!printWindow) return
-
-  const printContent = `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <title>打印 - ${props.template?.name || 'Template'}</title>
-      <style>
-        @page {
-          size: ${props.template?.width}mm ${props.template?.height}mm;
-          margin: 0;
-        }
-        body {
-          margin: 0;
-          padding: 0;
-        }
-        .print-page {
-          width: ${props.template?.width}mm;
-          height: ${props.template?.height}mm;
-          page-break-after: always;
-          page-break-inside: avoid;
-        }
-        .print-page:last-child {
-          page-break-after: auto;
-        }
-      </style>
-    </head>
-    <body>
-      ${previewHtml.value}
-    </body>
-    </html>
-  `
-
-  printWindow.document.write(printContent)
-  printWindow.document.close()
-  printWindow.focus()
-
-  // 等待图片加载完成后打印
-  setTimeout(() => {
-    printWindow.print()
-    printWindow.close()
-  }, 500)
-}
-
-// ==================== 监听 ====================
-
-// 监听弹窗显示状态
+// 监听弹窗打开
 watch(
   () => props.modelValue,
-  (visible) => {
-    if (visible) {
-      currentPage.value = 1
-      renderCurrentPage()
+  (open) => {
+    if (open) {
+      selectedDataIndex.value = 0
+      previewScale.value = 1
     }
   }
 )
 
-// 监听模板或数据变化
+// 监听数据列表变化
 watch(
-  () => [props.template, props.dataArray],
+  () => props.dataList,
   () => {
-    if (props.modelValue) {
-      currentPage.value = 1
-      renderCurrentPage()
-    }
+    selectedDataIndex.value = 0
   },
   { deep: true }
 )
 </script>
 
-<template>
-  <Teleport to="body">
-    <Transition name="fade">
-      <div
-        v-if="modelValue"
-        class="fixed inset-0 z-50 flex items-center justify-center"
-        @click.self="close"
-      >
-        <!-- 遮罩层 -->
-        <div class="absolute inset-0 bg-black/50" />
-
-        <!-- 弹窗内容 -->
-        <div class="relative bg-white rounded-lg shadow-xl flex flex-col max-w-[90vw] max-h-[90vh]">
-          <!-- 头部 -->
-          <div class="flex items-center justify-between px-4 py-3 border-b border-gray-200">
-            <h3 class="text-lg font-medium text-gray-900">
-              打印预览
-              <span v-if="template" class="text-sm text-gray-500 ml-2">
-                {{ template.name }}
-              </span>
-            </h3>
-            <button
-              class="p-1.5 rounded hover:bg-gray-100 text-gray-500"
-              @click="close"
-            >
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-
-          <!-- 工具栏 -->
-          <div class="flex items-center justify-between px-4 py-2 bg-gray-50 border-b border-gray-200">
-            <!-- 分页控制 -->
-            <div class="flex items-center gap-2">
-              <button
-                class="p-1.5 rounded hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed"
-                :disabled="!canPrevPage || isLoading"
-                @click="prevPage"
-              >
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M15 19l-7-7 7-7" />
-                </svg>
-              </button>
-              <span class="text-sm text-gray-700">
-                {{ currentPage }} / {{ totalPages }}
-              </span>
-              <button
-                class="p-1.5 rounded hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed"
-                :disabled="!canNextPage || isLoading"
-                @click="nextPage"
-              >
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M9 5l7 7-7 7" />
-                </svg>
-              </button>
-              <span v-if="!hasData" class="text-xs text-orange-500 ml-2">
-                无数据源，使用空数据预览
-              </span>
-            </div>
-
-            <!-- 导出按钮 -->
-            <div class="flex items-center gap-2">
-              <span v-if="exportMessage" class="text-sm text-green-600">
-                {{ exportMessage }}
-              </span>
-              <button
-                class="px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-200 rounded border border-gray-300 disabled:opacity-50"
-                :disabled="isExporting"
-                @click="exportImage('png')"
-              >
-                导出 PNG
-              </button>
-              <button
-                class="px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-200 rounded border border-gray-300 disabled:opacity-50"
-                :disabled="isExporting"
-                @click="exportImage('jpeg')"
-              >
-                导出 JPEG
-              </button>
-              <button
-                class="px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-200 rounded border border-gray-300 disabled:opacity-50"
-                :disabled="isExporting"
-                @click="exportPDF"
-              >
-                导出 PDF
-              </button>
-              <button
-                class="px-3 py-1.5 text-sm text-white bg-blue-500 hover:bg-blue-600 rounded disabled:opacity-50"
-                :disabled="isExporting"
-                @click="print"
-              >
-                打印
-              </button>
-            </div>
-          </div>
-
-          <!-- 预览区域 -->
-          <div class="flex-1 overflow-auto p-8 bg-gray-100">
-            <div
-              v-if="isLoading"
-              class="flex items-center justify-center h-64"
-            >
-              <div class="flex items-center gap-2 text-gray-500">
-                <svg class="w-5 h-5 animate-spin" viewBox="0 0 24 24" fill="none">
-                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                </svg>
-                <span>加载中...</span>
-              </div>
-            </div>
-
-            <div
-              v-else-if="template"
-              ref="previewContainerRef"
-              class="mx-auto bg-white shadow-lg"
-              :style="{
-                width: `${previewSize.width}px`,
-                height: `${previewSize.height}px`,
-              }"
-              v-html="previewHtml"
-            />
-
-            <div
-              v-else
-              class="flex items-center justify-center h-64 text-gray-500"
-            >
-              无模板数据
-            </div>
-          </div>
-        </div>
-      </div>
-    </Transition>
-  </Teleport>
-</template>
-
 <style scoped>
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease;
+/* 弹窗动画 */
+.modal-enter-active,
+.modal-leave-active {
+  transition: opacity 0.3s ease;
 }
 
-.fade-enter-from,
-.fade-leave-to {
+.modal-enter-from,
+.modal-leave-to {
   opacity: 0;
+}
+
+.modal-enter-active .relative,
+.modal-leave-active .relative {
+  transition: transform 0.3s ease;
+}
+
+.modal-enter-from .relative,
+.modal-leave-to .relative {
+  transform: scale(0.95);
+}
+
+.preview-content {
+  background: white;
 }
 </style>
