@@ -3,13 +3,17 @@
  * 工具栏组件 - 顶部工具栏
  * 包含：保存、预览、打印、导出、撤销/重做等功能
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useTemplateStore } from '@/stores/template'
+import { useHistory } from '@/composables/useHistory'
 
+const router = useRouter()
 const templateStore = useTemplateStore()
+const { canUndo, canRedo, undo, redo } = useHistory()
 
-const canUndo = false // TODO: 接入历史记录
-const canRedo = false // TODO: 接入历史记录
+const isSaving = ref(false)
+const saveMessage = ref('')
 
 const templateName = computed({
   get: () => templateStore.templateName,
@@ -20,7 +24,22 @@ const hasTemplate = computed(() => templateStore.hasTemplate)
 const isDirty = computed(() => templateStore.isDirty)
 
 async function onSave() {
-  await templateStore.saveTemplate()
+  if (!hasTemplate.value || isSaving.value) return
+
+  isSaving.value = true
+  saveMessage.value = ''
+  try {
+    await templateStore.saveTemplate()
+    saveMessage.value = '已保存'
+    setTimeout(() => {
+      saveMessage.value = ''
+    }, 2000)
+  } catch (error) {
+    saveMessage.value = '保存失败'
+    console.error('保存失败:', error)
+  } finally {
+    isSaving.value = false
+  }
 }
 
 function onPreview() {
@@ -39,13 +58,11 @@ function onExport() {
 }
 
 function onUndo() {
-  // TODO: 撤销
-  console.log('撤销')
+  undo()
 }
 
 function onRedo() {
-  // TODO: 重做
-  console.log('重做')
+  redo()
 }
 
 function onZoomIn() {
@@ -57,24 +74,47 @@ function onZoomOut() {
   // TODO: 缩小
   console.log('缩小')
 }
+
+function goToTemplates() {
+  router.push('/templates')
+}
 </script>
 
 <template>
   <header class="h-12 bg-white border-b border-gray-300 flex items-center px-4 gap-4">
     <!-- 左侧：模板名称 -->
     <div class="flex items-center gap-2">
+      <button
+        class="p-1.5 rounded hover:bg-gray-100"
+        title="返回模板列表"
+        @click="goToTemplates"
+      >
+        <svg
+          class="w-4 h-4 text-gray-600"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path d="M19 12H5M12 19l-7-7 7-7" />
+        </svg>
+      </button>
       <span class="text-sm text-gray-500">模板:</span>
       <input
         v-model="templateName"
         type="text"
         class="px-2 py-1 text-sm border border-transparent hover:border-gray-300 focus:border-blue-500 focus:outline-none rounded"
         :disabled="!hasTemplate"
-      />
+      >
       <span
         v-if="isDirty"
         class="text-orange-500 text-sm"
         title="未保存"
       >*</span>
+      <span
+        v-if="saveMessage"
+        class="text-green-600 text-xs"
+      >{{ saveMessage }}</span>
     </div>
 
     <!-- 分隔线 -->
@@ -161,10 +201,10 @@ function onZoomOut() {
     <div class="ml-auto flex items-center gap-2">
       <button
         class="px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 rounded border border-gray-300 disabled:opacity-50"
-        :disabled="!hasTemplate"
+        :disabled="!hasTemplate || isSaving"
         @click="onSave"
       >
-        保存
+        {{ isSaving ? '保存中...' : '保存' }}
       </button>
       <button
         class="px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 rounded border border-gray-300 disabled:opacity-50"

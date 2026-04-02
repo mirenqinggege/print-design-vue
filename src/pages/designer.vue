@@ -6,6 +6,7 @@
 import { onMounted, onUnmounted } from 'vue'
 import { useTemplateStore } from '@/stores/template'
 import { useElementStore } from '@/stores/element'
+import { useHistory } from '@/composables/useHistory'
 import Toolbar from '@/components/designer/Toolbar.vue'
 import ElementPanel from '@/components/designer/ElementPanel.vue'
 import Canvas from '@/components/designer/Canvas.vue'
@@ -13,6 +14,7 @@ import PropertyPanel from '@/components/designer/PropertyPanel.vue'
 
 const templateStore = useTemplateStore()
 const elementStore = useElementStore()
+const { pushState, undo, redo, canUndo, canRedo } = useHistory()
 
 // 初始化
 onMounted(async () => {
@@ -27,29 +29,57 @@ onMounted(async () => {
 
 // 键盘快捷键处理
 function handleKeydown(e: KeyboardEvent) {
+  const target = e.target as HTMLElement
+  const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable
+
+  // Ctrl+S / Cmd+S 保存
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+    e.preventDefault()
+    templateStore.saveTemplate()
+    return
+  }
+
+  // Ctrl+Z / Cmd+Z 撤销
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
+    if (isInput) return
+    e.preventDefault()
+    if (canUndo.value) {
+      undo()
+    }
+    return
+  }
+
+  // Ctrl+Shift+Z / Ctrl+Y 重做
+  if ((e.ctrlKey || e.metaKey) && ((e.key === 'z' && e.shiftKey) || e.key === 'y')) {
+    if (isInput) return
+    e.preventDefault()
+    if (canRedo.value) {
+      redo()
+    }
+    return
+  }
+
   // Delete / Backspace 删除选中元素
   if ((e.key === 'Delete' || e.key === 'Backspace') && elementStore.hasSelection) {
-    // 避免在输入框中触发
-    const target = e.target as HTMLElement
-    if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
-      return
-    }
+    if (isInput) return
+    e.preventDefault()
+    pushState()
     elementStore.deleteSelectedElements()
+    return
   }
 
   // Ctrl+A 全选
   if (e.key === 'a' && (e.ctrlKey || e.metaKey)) {
-    const target = e.target as HTMLElement
-    if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
-      return
-    }
+    if (isInput) return
     e.preventDefault()
     elementStore.selectAll()
+    return
   }
 
   // Escape 取消选中
   if (e.key === 'Escape') {
     elementStore.clearSelection()
+    return
   }
 }
 

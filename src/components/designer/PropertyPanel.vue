@@ -6,25 +6,50 @@
 import { computed } from 'vue'
 import { useElementStore } from '@/stores/element'
 import { useTemplateStore } from '@/stores/template'
-import type { TextStyle } from '@/types'
+import { useHistory } from '@/composables/useHistory'
+import type {
+  TextStyle,
+  ShapeStyle,
+  LineStyle,
+  BarcodeStyle,
+  QRCodeStyle,
+  ShapeElement,
+  LineElement,
+  BarcodeElement,
+  QRCodeElement,
+} from '@/types'
 
 const elementStore = useElementStore()
 const templateStore = useTemplateStore()
+const { pushState } = useHistory()
 
 const selectedElement = computed(() => elementStore.singleSelectedElement)
 const hasSelection = computed(() => elementStore.hasSelection)
 
+// ==================== 元素基础属性更新 ====================
+
 // 更新元素位置
 function updatePosition(field: 'x' | 'y', value: number) {
   if (!selectedElement.value) return
+  pushState()
   elementStore.updateElement(selectedElement.value.id, { [field]: value })
 }
 
 // 更新元素尺寸
 function updateSize(field: 'width' | 'height', value: number) {
   if (!selectedElement.value) return
+  pushState()
   elementStore.updateElement(selectedElement.value.id, { [field]: value })
 }
+
+// 更新旋转角度
+function updateRotation(value: number) {
+  if (!selectedElement.value) return
+  pushState()
+  elementStore.updateElement(selectedElement.value.id, { rotation: value })
+}
+
+// ==================== 文本元素 ====================
 
 // 更新文本内容
 function updateTextContent(value: string) {
@@ -32,23 +57,92 @@ function updateTextContent(value: string) {
   elementStore.updateElement(selectedElement.value.id, { content: value })
 }
 
-// 更新文本样式
+// 更新文本样式（带历史记录）
 function updateTextStyle(updates: Partial<TextStyle>) {
   if (!selectedElement.value || selectedElement.value.type !== 'text') return
+  pushState()
   elementStore.updateElement(selectedElement.value.id, {
     style: { ...selectedElement.value.style, ...updates },
   })
 }
 
+// ==================== 形状元素 ====================
+
+function updateShapeStyle(updates: Partial<ShapeStyle>) {
+  if (!selectedElement.value || selectedElement.value.type !== 'shape') return
+  pushState()
+  elementStore.updateElement(selectedElement.value.id, {
+    style: { ...(selectedElement.value as ShapeElement).style, ...updates },
+  })
+}
+
+function updateShapeType(shapeType: ShapeElement['shapeType']) {
+  if (!selectedElement.value || selectedElement.value.type !== 'shape') return
+  pushState()
+  elementStore.updateElement(selectedElement.value.id, { shapeType })
+}
+
+// ==================== 线条元素 ====================
+
+function updateLineStyle(updates: Partial<LineStyle>) {
+  if (!selectedElement.value || selectedElement.value.type !== 'line') return
+  pushState()
+  elementStore.updateElement(selectedElement.value.id, {
+    style: { ...(selectedElement.value as LineElement).style, ...updates },
+  })
+}
+
+// ==================== 条形码元素 ====================
+
+function updateBarcodeValue(value: string) {
+  if (!selectedElement.value || selectedElement.value.type !== 'barcode') return
+  pushState()
+  elementStore.updateElement(selectedElement.value.id, { value })
+}
+
+function updateBarcodeFormat(format: BarcodeElement['format']) {
+  if (!selectedElement.value || selectedElement.value.type !== 'barcode') return
+  pushState()
+  elementStore.updateElement(selectedElement.value.id, { format })
+}
+
+function updateBarcodeStyle(updates: Partial<BarcodeStyle>) {
+  if (!selectedElement.value || selectedElement.value.type !== 'barcode') return
+  pushState()
+  elementStore.updateElement(selectedElement.value.id, {
+    style: { ...(selectedElement.value as BarcodeElement).style, ...updates },
+  })
+}
+
+// ==================== 二维码元素 ====================
+
+function updateQRCodeValue(value: string) {
+  if (!selectedElement.value || selectedElement.value.type !== 'qrcode') return
+  pushState()
+  elementStore.updateElement(selectedElement.value.id, { value })
+}
+
+function updateQRCodeStyle(updates: Partial<QRCodeStyle>) {
+  if (!selectedElement.value || selectedElement.value.type !== 'qrcode') return
+  pushState()
+  elementStore.updateElement(selectedElement.value.id, {
+    style: { ...(selectedElement.value as QRCodeElement).style, ...updates },
+  })
+}
+
+// ==================== 通用操作 ====================
+
 // 删除选中元素
 function deleteElement() {
   if (!selectedElement.value) return
+  pushState()
   elementStore.deleteElement(selectedElement.value.id)
 }
 
 // 复制元素
 function duplicateElement() {
   if (!selectedElement.value) return
+  pushState()
   const newElement = elementStore.duplicateElement(selectedElement.value.id)
   if (newElement) {
     elementStore.selectElement(newElement.id)
@@ -59,6 +153,53 @@ function duplicateElement() {
 function updateTemplateInfo(field: 'name' | 'width' | 'height', value: string | number) {
   templateStore.updateTemplateInfo({ [field]: value })
 }
+
+// ==================== 字体选项 ====================
+
+const fontFamilyOptions = [
+  { value: 'Microsoft YaHei', label: '微软雅黑' },
+  { value: 'SimSun', label: '宋体' },
+  { value: 'SimHei', label: '黑体' },
+  { value: 'KaiTi', label: '楷体' },
+  { value: 'FangSong', label: '仿宋' },
+  { value: 'Arial', label: 'Arial' },
+  { value: 'Times New Roman', label: 'Times New Roman' },
+  { value: 'Courier New', label: 'Courier New' },
+]
+
+const textAlignOptions = [
+  { value: 'left', label: '左对齐' },
+  { value: 'center', label: '居中' },
+  { value: 'right', label: '右对齐' },
+]
+
+const verticalAlignOptions = [
+  { value: 'top', label: '顶部' },
+  { value: 'middle', label: '居中' },
+  { value: 'bottom', label: '底部' },
+]
+
+const barcodeFormatOptions = [
+  { value: 'CODE128', label: 'CODE128' },
+  { value: 'CODE39', label: 'CODE39' },
+  { value: 'EAN13', label: 'EAN-13' },
+  { value: 'EAN8', label: 'EAN-8' },
+  { value: 'UPC', label: 'UPC' },
+  { value: 'ITF14', label: 'ITF-14' },
+]
+
+const shapeTypeOptions = [
+  { value: 'rect', label: '矩形' },
+  { value: 'circle', label: '圆形' },
+  { value: 'ellipse', label: '椭圆' },
+  { value: 'triangle', label: '三角形' },
+]
+
+const strokeStyleOptions = [
+  { value: 'solid', label: '实线' },
+  { value: 'dashed', label: '虚线' },
+  { value: 'dotted', label: '点线' },
+]
 </script>
 
 <template>
@@ -88,7 +229,7 @@ function updateTemplateInfo(field: 'name' | 'width' | 'height', value: string | 
             class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
             :value="templateStore.templateName"
             :disabled="!templateStore.hasTemplate"
-            @input="updateTemplateInfo('name', ($event.target as HTMLInputElement).value)"
+            @change="updateTemplateInfo('name', ($event.target as HTMLInputElement).value)"
           >
         </label>
 
@@ -101,7 +242,7 @@ function updateTemplateInfo(field: 'name' | 'width' | 'height', value: string | 
               :value="templateStore.templateSize.width"
               :disabled="!templateStore.hasTemplate"
               min="1"
-              @input="updateTemplateInfo('width', Number(($event.target as HTMLInputElement).value))"
+              @change="updateTemplateInfo('width', Number(($event.target as HTMLInputElement).value))"
             >
           </label>
           <label class="block">
@@ -112,7 +253,7 @@ function updateTemplateInfo(field: 'name' | 'width' | 'height', value: string | 
               :value="templateStore.templateSize.height"
               :disabled="!templateStore.hasTemplate"
               min="1"
-              @input="updateTemplateInfo('height', Number(($event.target as HTMLInputElement).value))"
+              @change="updateTemplateInfo('height', Number(($event.target as HTMLInputElement).value))"
             >
           </label>
         </div>
@@ -135,7 +276,8 @@ function updateTemplateInfo(field: 'name' | 'width' | 'height', value: string | 
               class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
               :value="selectedElement.x"
               min="0"
-              @input="updatePosition('x', Number(($event.target as HTMLInputElement).value))"
+              step="0.1"
+              @change="updatePosition('x', Number(($event.target as HTMLInputElement).value))"
             >
           </div>
           <div>
@@ -145,7 +287,8 @@ function updateTemplateInfo(field: 'name' | 'width' | 'height', value: string | 
               class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
               :value="selectedElement.y"
               min="0"
-              @input="updatePosition('y', Number(($event.target as HTMLInputElement).value))"
+              step="0.1"
+              @change="updatePosition('y', Number(($event.target as HTMLInputElement).value))"
             >
           </div>
           <div>
@@ -155,7 +298,8 @@ function updateTemplateInfo(field: 'name' | 'width' | 'height', value: string | 
               class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
               :value="selectedElement.width"
               min="1"
-              @input="updateSize('width', Number(($event.target as HTMLInputElement).value))"
+              step="0.1"
+              @change="updateSize('width', Number(($event.target as HTMLInputElement).value))"
             >
           </div>
           <div>
@@ -165,7 +309,8 @@ function updateTemplateInfo(field: 'name' | 'width' | 'height', value: string | 
               class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
               :value="selectedElement.height"
               min="1"
-              @input="updateSize('height', Number(($event.target as HTMLInputElement).value))"
+              step="0.1"
+              @change="updateSize('height', Number(($event.target as HTMLInputElement).value))"
             >
           </div>
         </div>
@@ -181,7 +326,7 @@ function updateTemplateInfo(field: 'name' | 'width' | 'height', value: string | 
           :value="selectedElement.rotation"
           min="0"
           max="360"
-          @input="elementStore.updateElement(selectedElement.id, { rotation: Number(($event.target as HTMLInputElement).value) })"
+          @change="updateRotation(Number(($event.target as HTMLInputElement).value))"
         >
       </div>
 
@@ -193,31 +338,400 @@ function updateTemplateInfo(field: 'name' | 'width' | 'height', value: string | 
             class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none"
             rows="3"
             :value="selectedElement.content"
-            @input="updateTextContent(($event.target as HTMLTextAreaElement).value)"
+            @change="updateTextContent(($event.target as HTMLTextAreaElement).value)"
           />
         </div>
 
         <div class="mb-6">
-          <h3 class="text-xs font-medium text-gray-500 uppercase mb-3">文本样式</h3>
+          <h3 class="text-xs font-medium text-gray-500 uppercase mb-3">字体</h3>
           <div class="space-y-3">
             <label class="block">
-              <span class="text-xs text-gray-600">字体大小</span>
-              <input
-                type="number"
+              <span class="text-xs text-gray-600">字体</span>
+              <select
                 class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
-                :value="selectedElement.style.fontSize"
-                min="6"
-                max="72"
-                @input="updateTextStyle({ fontSize: Number(($event.target as HTMLInputElement).value) })"
+                :value="selectedElement.style.fontFamily"
+                @change="updateTextStyle({ fontFamily: ($event.target as HTMLSelectElement).value })"
+              >
+                <option
+                  v-for="opt in fontFamilyOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
+                </option>
+              </select>
+            </label>
+
+            <div class="grid grid-cols-2 gap-3">
+              <label class="block">
+                <span class="text-xs text-gray-600">字号</span>
+                <input
+                  type="number"
+                  class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  :value="selectedElement.style.fontSize"
+                  min="6"
+                  max="200"
+                  @change="updateTextStyle({ fontSize: Number(($event.target as HTMLInputElement).value) })"
+                >
+              </label>
+              <label class="block">
+                <span class="text-xs text-gray-600">行高</span>
+                <input
+                  type="number"
+                  class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  :value="selectedElement.style.lineHeight"
+                  min="0.5"
+                  max="5"
+                  step="0.1"
+                  @change="updateTextStyle({ lineHeight: Number(($event.target as HTMLInputElement).value) })"
+                >
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="mb-6">
+          <h3 class="text-xs font-medium text-gray-500 uppercase mb-3">样式</h3>
+          <div class="flex gap-2 mb-3">
+            <button
+              class="flex-1 px-2 py-1.5 text-sm border rounded transition-colors"
+              :class="selectedElement.style.fontWeight === 'bold' ? 'bg-blue-100 border-blue-500 text-blue-700' : 'border-gray-300 hover:bg-gray-50'"
+              @click="updateTextStyle({ fontWeight: selectedElement.style.fontWeight === 'bold' ? 'normal' : 'bold' })"
+            >
+              <span class="font-bold">B</span>
+            </button>
+            <button
+              class="flex-1 px-2 py-1.5 text-sm border rounded transition-colors"
+              :class="selectedElement.style.fontStyle === 'italic' ? 'bg-blue-100 border-blue-500 text-blue-700' : 'border-gray-300 hover:bg-gray-50'"
+              @click="updateTextStyle({ fontStyle: selectedElement.style.fontStyle === 'italic' ? 'normal' : 'italic' })"
+            >
+              <span class="italic">I</span>
+            </button>
+            <button
+              class="flex-1 px-2 py-1.5 text-sm border rounded transition-colors"
+              :class="selectedElement.style.textDecoration === 'underline' ? 'bg-blue-100 border-blue-500 text-blue-700' : 'border-gray-300 hover:bg-gray-50'"
+              @click="updateTextStyle({ textDecoration: selectedElement.style.textDecoration === 'underline' ? 'none' : 'underline' })"
+            >
+              <span class="underline">U</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <label class="block">
+              <span class="text-xs text-gray-600">水平对齐</span>
+              <select
+                class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                :value="selectedElement.style.textAlign"
+                @change="updateTextStyle({ textAlign: ($event.target as HTMLSelectElement).value as TextStyle['textAlign'] })"
+              >
+                <option
+                  v-for="opt in textAlignOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
+                </option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-xs text-gray-600">垂直对齐</span>
+              <select
+                class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                :value="selectedElement.style.verticalAlign"
+                @change="updateTextStyle({ verticalAlign: ($event.target as HTMLSelectElement).value as TextStyle['verticalAlign'] })"
+              >
+                <option
+                  v-for="opt in verticalAlignOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
+                </option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="mb-6">
+          <h3 class="text-xs font-medium text-gray-500 uppercase mb-3">颜色</h3>
+          <div class="space-y-3">
+            <label class="flex items-center gap-2">
+              <span class="text-xs text-gray-600 w-16">文字颜色</span>
+              <input
+                type="color"
+                class="flex-1 h-8 border border-gray-300 rounded cursor-pointer"
+                :value="selectedElement.style.color"
+                @change="updateTextStyle({ color: ($event.target as HTMLInputElement).value })"
+              >
+            </label>
+            <label class="flex items-center gap-2">
+              <span class="text-xs text-gray-600 w-16">背景色</span>
+              <input
+                type="color"
+                class="flex-1 h-8 border border-gray-300 rounded cursor-pointer"
+                :value="selectedElement.style.backgroundColor || '#ffffff'"
+                @change="updateTextStyle({ backgroundColor: ($event.target as HTMLInputElement).value })"
+              >
+            </label>
+          </div>
+        </div>
+      </template>
+
+      <!-- 形状元素专属属性 -->
+      <template v-else-if="selectedElement.type === 'shape'">
+        <div class="mb-6">
+          <h3 class="text-xs font-medium text-gray-500 uppercase mb-3">形状类型</h3>
+          <select
+            class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+            :value="selectedElement.shapeType"
+            @change="updateShapeType(($event.target as HTMLSelectElement).value as ShapeElement['shapeType'])"
+          >
+            <option
+              v-for="opt in shapeTypeOptions"
+              :key="opt.value"
+              :value="opt.value"
+            >
+              {{ opt.label }}
+            </option>
+          </select>
+        </div>
+
+        <div class="mb-6">
+          <h3 class="text-xs font-medium text-gray-500 uppercase mb-3">填充与边框</h3>
+          <div class="space-y-3">
+            <label class="flex items-center gap-2">
+              <span class="text-xs text-gray-600 w-16">填充色</span>
+              <input
+                type="color"
+                class="flex-1 h-8 border border-gray-300 rounded cursor-pointer"
+                :value="selectedElement.style.fill"
+                @change="updateShapeStyle({ fill: ($event.target as HTMLInputElement).value })"
+              >
+            </label>
+            <label class="flex items-center gap-2">
+              <span class="text-xs text-gray-600 w-16">边框色</span>
+              <input
+                type="color"
+                class="flex-1 h-8 border border-gray-300 rounded cursor-pointer"
+                :value="selectedElement.style.stroke"
+                @change="updateShapeStyle({ stroke: ($event.target as HTMLInputElement).value })"
               >
             </label>
             <label class="block">
-              <span class="text-xs text-gray-600">文字颜色</span>
+              <span class="text-xs text-gray-600">边框宽度</span>
+              <input
+                type="number"
+                class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                :value="selectedElement.style.strokeWidth"
+                min="0"
+                max="20"
+                @change="updateShapeStyle({ strokeWidth: Number(($event.target as HTMLInputElement).value) })"
+              >
+            </label>
+            <label class="block">
+              <span class="text-xs text-gray-600">圆角</span>
+              <input
+                type="number"
+                class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                :value="selectedElement.style.radius"
+                min="0"
+                @change="updateShapeStyle({ radius: Number(($event.target as HTMLInputElement).value) })"
+              >
+            </label>
+          </div>
+        </div>
+      </template>
+
+      <!-- 线条元素专属属性 -->
+      <template v-else-if="selectedElement.type === 'line'">
+        <div class="mb-6">
+          <h3 class="text-xs font-medium text-gray-500 uppercase mb-3">线条样式</h3>
+          <div class="space-y-3">
+            <label class="flex items-center gap-2">
+              <span class="text-xs text-gray-600 w-16">颜色</span>
               <input
                 type="color"
-                class="w-full mt-1 h-8 border border-gray-300 rounded cursor-pointer"
-                :value="selectedElement.style.color"
-                @input="updateTextStyle({ color: ($event.target as HTMLInputElement).value })"
+                class="flex-1 h-8 border border-gray-300 rounded cursor-pointer"
+                :value="selectedElement.style.stroke"
+                @change="updateLineStyle({ stroke: ($event.target as HTMLInputElement).value })"
+              >
+            </label>
+            <label class="block">
+              <span class="text-xs text-gray-600">线宽</span>
+              <input
+                type="number"
+                class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                :value="selectedElement.style.strokeWidth"
+                min="1"
+                max="20"
+                @change="updateLineStyle({ strokeWidth: Number(($event.target as HTMLInputElement).value) })"
+              >
+            </label>
+            <label class="block">
+              <span class="text-xs text-gray-600">线条类型</span>
+              <select
+                class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                :value="selectedElement.style.strokeStyle"
+                @change="updateLineStyle({ strokeStyle: ($event.target as HTMLSelectElement).value as LineStyle['strokeStyle'] })"
+              >
+                <option
+                  v-for="opt in strokeStyleOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
+                </option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </template>
+
+      <!-- 条形码元素专属属性 -->
+      <template v-else-if="selectedElement.type === 'barcode'">
+        <div class="mb-6">
+          <h3 class="text-xs font-medium text-gray-500 uppercase mb-3">条形码内容</h3>
+          <label class="block">
+            <span class="text-xs text-gray-600">编码值</span>
+            <input
+              type="text"
+              class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+              :value="selectedElement.value"
+              @change="updateBarcodeValue(($event.target as HTMLInputElement).value)"
+            >
+          </label>
+        </div>
+
+        <div class="mb-6">
+          <h3 class="text-xs font-medium text-gray-500 uppercase mb-3">条形码格式</h3>
+          <select
+            class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+            :value="selectedElement.format"
+            @change="updateBarcodeFormat(($event.target as HTMLSelectElement).value as BarcodeElement['format'])"
+          >
+            <option
+              v-for="opt in barcodeFormatOptions"
+              :key="opt.value"
+              :value="opt.value"
+            >
+              {{ opt.label }}
+            </option>
+          </select>
+        </div>
+
+        <div class="mb-6">
+          <h3 class="text-xs font-medium text-gray-500 uppercase mb-3">条形码样式</h3>
+          <div class="space-y-3">
+            <label class="flex items-center gap-2">
+              <span class="text-xs text-gray-600 w-16">条色</span>
+              <input
+                type="color"
+                class="flex-1 h-8 border border-gray-300 rounded cursor-pointer"
+                :value="selectedElement.style.lineColor"
+                @change="updateBarcodeStyle({ lineColor: ($event.target as HTMLInputElement).value })"
+              >
+            </label>
+            <label class="flex items-center gap-2">
+              <span class="text-xs text-gray-600 w-16">背景</span>
+              <input
+                type="color"
+                class="flex-1 h-8 border border-gray-300 rounded cursor-pointer"
+                :value="selectedElement.style.background"
+                @change="updateBarcodeStyle({ background: ($event.target as HTMLInputElement).value })"
+              >
+            </label>
+            <label class="block">
+              <span class="text-xs text-gray-600">条码高度</span>
+              <input
+                type="number"
+                class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                :value="selectedElement.style.height"
+                min="10"
+                max="200"
+                @change="updateBarcodeStyle({ height: Number(($event.target as HTMLInputElement).value) })"
+              >
+            </label>
+            <label class="block">
+              <span class="text-xs text-gray-600">条宽</span>
+              <input
+                type="number"
+                class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                :value="selectedElement.style.barWidth"
+                min="1"
+                max="5"
+                @change="updateBarcodeStyle({ barWidth: Number(($event.target as HTMLInputElement).value) })"
+              >
+            </label>
+            <label class="flex items-center gap-2">
+              <input
+                type="checkbox"
+                :checked="selectedElement.style.displayValue"
+                @change="updateBarcodeStyle({ displayValue: ($event.target as HTMLInputElement).checked })"
+              >
+              <span class="text-xs text-gray-600">显示数值</span>
+            </label>
+          </div>
+        </div>
+      </template>
+
+      <!-- 二维码元素专属属性 -->
+      <template v-else-if="selectedElement.type === 'qrcode'">
+        <div class="mb-6">
+          <h3 class="text-xs font-medium text-gray-500 uppercase mb-3">二维码内容</h3>
+          <label class="block">
+            <span class="text-xs text-gray-600">编码内容</span>
+            <textarea
+              class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none"
+              rows="2"
+              :value="selectedElement.value"
+              @change="updateQRCodeValue(($event.target as HTMLTextAreaElement).value)"
+            />
+          </label>
+        </div>
+
+        <div class="mb-6">
+          <h3 class="text-xs font-medium text-gray-500 uppercase mb-3">二维码样式</h3>
+          <div class="space-y-3">
+            <label class="flex items-center gap-2">
+              <span class="text-xs text-gray-600 w-16">前景色</span>
+              <input
+                type="color"
+                class="flex-1 h-8 border border-gray-300 rounded cursor-pointer"
+                :value="selectedElement.style.colorDark"
+                @change="updateQRCodeStyle({ colorDark: ($event.target as HTMLInputElement).value })"
+              >
+            </label>
+            <label class="flex items-center gap-2">
+              <span class="text-xs text-gray-600 w-16">背景色</span>
+              <input
+                type="color"
+                class="flex-1 h-8 border border-gray-300 rounded cursor-pointer"
+                :value="selectedElement.style.colorLight"
+                @change="updateQRCodeStyle({ colorLight: ($event.target as HTMLInputElement).value })"
+              >
+            </label>
+            <label class="block">
+              <span class="text-xs text-gray-600">容错级别</span>
+              <select
+                class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                :value="selectedElement.style.errorCorrectionLevel"
+                @change="updateQRCodeStyle({ errorCorrectionLevel: ($event.target as HTMLSelectElement).value as QRCodeStyle['errorCorrectionLevel'] })"
+              >
+                <option value="L">L - 低 (7%)</option>
+                <option value="M">M - 中 (15%)</option>
+                <option value="Q">Q - 较高 (25%)</option>
+                <option value="H">H - 高 (30%)</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-xs text-gray-600">边距</span>
+              <input
+                type="number"
+                class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                :value="selectedElement.style.margin"
+                min="0"
+                max="10"
+                @change="updateQRCodeStyle({ margin: Number(($event.target as HTMLInputElement).value) })"
               >
             </label>
           </div>
