@@ -3,9 +3,10 @@
  * 属性面板 - 右侧属性编辑区
  * 用于编辑选中元素的属性
  */
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useElementStore } from '@/stores/element'
 import { useTemplateStore } from '@/stores/template'
+import { useDataSourceStore } from '@/stores/dataSource'
 import { useHistory } from '@/composables/useHistory'
 import type {
   TextStyle,
@@ -17,10 +18,13 @@ import type {
   LineElement,
   BarcodeElement,
   QRCodeElement,
+  DataBinding,
+  DataBindingType,
 } from '@/types'
 
 const elementStore = useElementStore()
 const templateStore = useTemplateStore()
+const dataSourceStore = useDataSourceStore()
 const { pushState } = useHistory()
 
 const selectedElement = computed(() => elementStore.singleSelectedElement)
@@ -200,6 +204,99 @@ const strokeStyleOptions = [
   { value: 'dashed', label: '虚线' },
   { value: 'dotted', label: '点线' },
 ]
+
+// ==================== 数据绑定 ====================
+
+/** 选中的数据源 ID（用于绑定选择） */
+const bindingDataSourceId = ref<string>('')
+
+/** 选中的字段路径 */
+const bindingFieldPath = ref<string>('')
+
+/** 绑定类型 */
+const bindingType = ref<DataBindingType>('field')
+
+/**
+ * 获取元素的数据绑定（排除 TableElement，因为表格使用 tableDataBinding）
+ */
+function getElementDataBinding(el: typeof selectedElement.value): DataBinding | undefined {
+  if (!el || el.type === 'table') return undefined
+  return el.dataBinding
+}
+
+/** 监听选中元素变化，初始化绑定选择器状态 */
+watch(selectedElement, (element) => {
+  const binding = getElementDataBinding(element)
+  if (binding) {
+    bindingDataSourceId.value = ''
+    bindingFieldPath.value = binding.value
+    bindingType.value = binding.type
+  } else {
+    bindingDataSourceId.value = ''
+    bindingFieldPath.value = ''
+    bindingType.value = 'field'
+  }
+})
+
+/** 可用的字段列表 */
+const availableFields = computed(() => {
+  if (!bindingDataSourceId.value) return []
+  return dataSourceStore.getFieldPaths(bindingDataSourceId.value)
+})
+
+/** 数据源选项 */
+const dataSourceOptions = computed(() => {
+  return dataSourceStore.dataSources.map((ds) => ({
+    value: ds.id,
+    label: ds.name,
+  }))
+})
+
+/** 是否支持数据绑定（表格元素不支持普通数据绑定） */
+const supportsDataBinding = computed(() => {
+  return selectedElement.value && selectedElement.value.type !== 'table'
+})
+
+/** 更新数据源选择 */
+function onDataSourceChange(dsId: string) {
+  bindingDataSourceId.value = dsId
+  bindingFieldPath.value = ''
+}
+
+/** 应用数据绑定 */
+function applyDataBinding() {
+  if (!selectedElement.value || !supportsDataBinding.value) return
+  if (!bindingFieldPath.value.trim()) {
+    clearDataBinding()
+    return
+  }
+
+  pushState()
+  const binding: DataBinding = {
+    type: bindingType.value,
+    value: bindingFieldPath.value.trim(),
+  }
+  elementStore.updateElement(selectedElement.value.id, { dataBinding: binding })
+}
+
+/** 清除数据绑定 */
+function clearDataBinding() {
+  if (!selectedElement.value || !supportsDataBinding.value) return
+  pushState()
+  elementStore.updateElement(selectedElement.value.id, { dataBinding: undefined })
+  bindingDataSourceId.value = ''
+  bindingFieldPath.value = ''
+}
+
+/** 获取当前绑定显示文本 */
+function getBindingDisplayText(): string {
+  const binding = getElementDataBinding(selectedElement.value)
+  if (!binding) return '未绑定'
+  if (binding.type === 'field') {
+    return binding.value
+  }
+  return binding.value
+}
 </script>
 
 <template>
@@ -738,10 +835,108 @@ const strokeStyleOptions = [
         </div>
       </template>
 
-      <!-- 数据绑定（占位） -->
-      <div class="mb-6">
+      <!-- 数据绑定（表格元素使用 tableDataBinding，不支持普通数据绑定） -->
+      <div
+        v-if="supportsDataBinding"
+        class="mb-6"
+      >
         <h3 class="text-xs font-medium text-gray-500 uppercase mb-3">数据绑定</h3>
-        <p class="text-sm text-gray-400">选择数据源字段</p>
+
+        <!-- 当前绑定状态 -->
+        <div
+          v-if="getElementDataBinding(selectedElement)"
+          class="mb-3 p-2 bg-blue-50 rounded border border-blue-200"
+        >
+          <div class="flex items-center justify-between">
+            <span class="text-sm text-blue-700">{{ getBindingDisplayText() }}</span>
+            <button
+              class="text-xs text-red-500 hover:text-red-700"
+              @click="clearDataBinding"
+            >
+              清除
+            </button>
+          </div>
+        </div>
+
+        <!-- 绑定类型选择 -->
+        <div class="space-y-3">
+          <label class="block">
+            <span class="text-xs text-gray-600">绑定类型</span>
+            <select
+              v-model="bindingType"
+              class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+            >
+              <option value="field">字段绑定</option>
+              <option value="expression">表达式</option>
+            </select>
+          </label>
+
+          <!-- 字段绑定 -->
+          <template v-if="bindingType === 'field'">
+            <label class="block">
+              <span class="text-xs text-gray-600">数据源</span>
+              <select
+                v-model="bindingDataSourceId"
+                class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                @change="onDataSourceChange(bindingDataSourceId)"
+              >
+                <option value="">请选择数据源</option>
+                <option
+                  v-for="opt in dataSourceOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                >
+                  {{ opt.label }}
+                </option>
+              </select>
+            </label>
+
+            <label
+              v-if="bindingDataSourceId"
+              class="block"
+            >
+              <span class="text-xs text-gray-600">字段</span>
+              <select
+                v-model="bindingFieldPath"
+                class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+              >
+                <option value="">请选择字段</option>
+                <option
+                  v-for="field in availableFields"
+                  :key="field"
+                  :value="field"
+                >
+                  {{ field }}
+                </option>
+              </select>
+            </label>
+          </template>
+
+          <!-- 表达式绑定 -->
+          <template v-else>
+            <label class="block">
+              <span class="text-xs text-gray-600">表达式</span>
+              <input
+                v-model="bindingFieldPath"
+                type="text"
+                class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                placeholder="如: {{name}} 或 {{price | currency}}"
+              >
+            </label>
+            <p class="text-xs text-gray-400">
+              使用 &#123;&#123;字段名&#125;&#125; 插入字段，支持格式化函数
+            </p>
+          </template>
+
+          <!-- 应用按钮 -->
+          <button
+            v-if="bindingFieldPath"
+            class="w-full px-3 py-1.5 text-sm text-white bg-blue-500 hover:bg-blue-600 rounded"
+            @click="applyDataBinding"
+          >
+            应用绑定
+          </button>
+        </div>
       </div>
 
       <!-- 显示条件（占位） -->

@@ -6,20 +6,26 @@
 import { onMounted, onUnmounted } from 'vue'
 import { useTemplateStore } from '@/stores/template'
 import { useElementStore } from '@/stores/element'
+import { useDataSourceStore } from '@/stores/dataSource'
 import { useHistory } from '@/composables/useHistory'
 import Toolbar from '@/components/designer/Toolbar.vue'
 import ElementPanel from '@/components/designer/ElementPanel.vue'
+import DataSourcePanel from '@/components/designer/DataSourcePanel.vue'
 import Canvas from '@/components/designer/Canvas.vue'
 import PropertyPanel from '@/components/designer/PropertyPanel.vue'
 
 const templateStore = useTemplateStore()
 const elementStore = useElementStore()
+const dataSourceStore = useDataSourceStore()
 const { pushState, undo, redo, canUndo, canRedo } = useHistory()
 
 // 初始化
 onMounted(async () => {
   // 加载模板列表
   await templateStore.loadTemplateList()
+
+  // 加载数据源列表
+  await dataSourceStore.loadDataSources()
 
   // 如果没有当前模板，创建一个新模板
   if (!templateStore.hasTemplate) {
@@ -99,8 +105,10 @@ onUnmounted(() => {
 
     <!-- 主体区域：三栏布局 -->
     <div class="flex-1 flex overflow-hidden">
-      <!-- 左侧元素面板 -->
-      <ElementPanel />
+      <!-- 左侧面板（元素 + 数据源） -->
+      <DataSourcePanel>
+        <ElementPanel />
+      </DataSourcePanel>
 
       <!-- 中间画布区域 -->
       <main class="flex-1 overflow-auto bg-gray-200 p-4">
