@@ -10,7 +10,9 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.2.2",
+    "html2canvas": "^1.4.1",
     "jsbarcode": "^3.12.3",
+    "jspdf": "^4.2.1",
     "pinia": "^3.0.4",
     "qrcode": "^1.5.4",
     "tailwindcss": "^4.2.2",

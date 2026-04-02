@@ -6,14 +6,18 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTemplateStore } from '@/stores/template'
+import { useDataSourceStore } from '@/stores/dataSource'
 import { useHistory } from '@/composables/useHistory'
+import PreviewModal from '@/components/preview/PreviewModal.vue'
 
 const router = useRouter()
 const templateStore = useTemplateStore()
+const dataSourceStore = useDataSourceStore()
 const { canUndo, canRedo, undo, redo } = useHistory()
 
 const isSaving = ref(false)
 const saveMessage = ref('')
+const showPreview = ref(false)
 
 const templateName = computed({
   get: () => templateStore.templateName,
@@ -22,6 +26,17 @@ const templateName = computed({
 
 const hasTemplate = computed(() => templateStore.hasTemplate)
 const isDirty = computed(() => templateStore.isDirty)
+
+// 当前模板
+const currentTemplate = computed(() => templateStore.currentTemplate)
+
+// 预览数据（使用当前选中的数据源数据）
+const previewData = computed(() => {
+  if (dataSourceStore.selectedDataSource?.data) {
+    return dataSourceStore.selectedDataSource.data
+  }
+  return []
+})
 
 async function onSave() {
   if (!hasTemplate.value || isSaving.value) return
@@ -43,18 +58,18 @@ async function onSave() {
 }
 
 function onPreview() {
-  // TODO: 预览
-  console.log('预览')
+  if (!hasTemplate.value) return
+  showPreview.value = true
 }
 
 function onPrint() {
-  // TODO: 打印
-  console.log('打印')
+  // 打开预览弹窗，用户可以在弹窗中点击打印
+  onPreview()
 }
 
 function onExport() {
-  // TODO: 导出
-  console.log('导出')
+  // 打开预览弹窗，用户可以在弹窗中选择导出格式
+  onPreview()
 }
 
 function onUndo() {
@@ -229,4 +244,11 @@ function goToTemplates() {
       </button>
     </div>
   </header>
+
+  <!-- 预览弹窗 -->
+  <PreviewModal
+    v-model="showPreview"
+    :template="currentTemplate"
+    :data-array="previewData"
+  />
 </template>
