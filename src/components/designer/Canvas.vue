@@ -11,6 +11,10 @@ import DragHandle from '@/components/common/DragHandle.vue'
 import TextElement from '@/components/elements/TextElement.vue'
 import ShapeElement from '@/components/elements/ShapeElement.vue'
 import LineElement from '@/components/elements/LineElement.vue'
+import ImageElement from '@/components/elements/ImageElement.vue'
+import BarcodeElement from '@/components/elements/BarcodeElement.vue'
+import QRCodeElement from '@/components/elements/QRCodeElement.vue'
+import TableElement from '@/components/elements/TableElement.vue'
 
 const templateStore = useTemplateStore()
 const elementStore = useElementStore()
@@ -169,6 +173,22 @@ function isShapeElement(el: Element): el is import('@/types').ShapeElement {
 function isLineElement(el: Element): el is import('@/types').LineElement {
   return el.type === 'line'
 }
+
+function isImageElement(el: Element): el is import('@/types').ImageElement {
+  return el.type === 'image'
+}
+
+function isBarcodeElement(el: Element): el is import('@/types').BarcodeElement {
+  return el.type === 'barcode'
+}
+
+function isQRCodeElement(el: Element): el is import('@/types').QRCodeElement {
+  return el.type === 'qrcode'
+}
+
+function isTableElement(el: Element): el is import('@/types').TableElement {
+  return el.type === 'table'
+}
 </script>
 
 <template>
@@ -216,34 +236,25 @@ function isLineElement(el: Element): el is import('@/types').LineElement {
         />
 
         <!-- 图片元素 -->
-        <div
-          v-else-if="el.type === 'image'"
-          class="w-full h-full flex items-center justify-center bg-gray-100 border border-dashed border-gray-300"
-        >
-          <img
-            v-if="el.src"
-            :src="el.src"
-            class="max-w-full max-h-full"
-            :style="{ objectFit: el.fit, opacity: el.opacity }"
-          />
-          <span v-else class="text-xs text-gray-400">图片</span>
-        </div>
+        <ImageElement
+          v-else-if="isImageElement(el)"
+          :element="el"
+          :scale="scale"
+        />
 
         <!-- 条形码元素 -->
-        <div
-          v-else-if="el.type === 'barcode'"
-          class="w-full h-full flex items-center justify-center bg-gray-50 text-xs text-gray-400"
-        >
-          条形码: {{ el.value }}
-        </div>
+        <BarcodeElement
+          v-else-if="isBarcodeElement(el)"
+          :element="el"
+          :scale="scale"
+        />
 
         <!-- 二维码元素 -->
-        <div
-          v-else-if="el.type === 'qrcode'"
-          class="w-full h-full flex items-center justify-center bg-gray-50 text-xs text-gray-400"
-        >
-          二维码
-        </div>
+        <QRCodeElement
+          v-else-if="isQRCodeElement(el)"
+          :element="el"
+          :scale="scale"
+        />
 
         <!-- 形状元素 -->
         <ShapeElement
@@ -260,12 +271,11 @@ function isLineElement(el: Element): el is import('@/types').LineElement {
         />
 
         <!-- 表格元素 -->
-        <div
-          v-else-if="el.type === 'table'"
-          class="w-full h-full flex items-center justify-center bg-gray-50 text-xs text-gray-400 border border-dashed border-gray-300"
-        >
-          表格 ({{ el.columns.length }}列)
-        </div>
+        <TableElement
+          v-else-if="isTableElement(el)"
+          :element="el"
+          :scale="scale"
+        />
       </div>
 
       <!-- 拖拽手柄（仅当单选时显示） -->
