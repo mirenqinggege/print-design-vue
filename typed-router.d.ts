@@ -41,6 +41,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/templates': RouteRecordInfo<
+      '/templates',
+      '/templates',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
   }
 
   /**
@@ -63,6 +70,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/designer.vue': {
       routes:
         | '/designer'
+      views:
+        | never
+    }
+    'src/pages/templates.vue': {
+      routes:
+        | '/templates'
       views:
         | never
     }
