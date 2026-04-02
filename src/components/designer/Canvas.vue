@@ -1,12 +1,16 @@
 <script setup lang="ts">
 /**
  * 画布组件 - 中间画布区域
- * 支持拖拽放置元素、网格背景、元素渲染
+ * 支持拖拽放置元素、网格背景、元素渲染、选中缩放旋转
  */
 import { computed, ref } from 'vue'
 import type { ElementType, Element } from '@/types'
 import { useTemplateStore } from '@/stores/template'
 import { useElementStore } from '@/stores/element'
+import DragHandle from '@/components/common/DragHandle.vue'
+import TextElement from '@/components/elements/TextElement.vue'
+import ShapeElement from '@/components/elements/ShapeElement.vue'
+import LineElement from '@/components/elements/LineElement.vue'
 
 const templateStore = useTemplateStore()
 const elementStore = useElementStore()
@@ -37,6 +41,10 @@ const gridBackground = computed(() => {
   `
 })
 
+// 单选元素（用于显示手柄）
+const singleSelectedElement = computed(() => elementStore.singleSelectedElement)
+
+// 拖拽添加元素
 function onDragOver(event: DragEvent) {
   event.preventDefault()
   if (event.dataTransfer) {
@@ -77,7 +85,7 @@ function isSelected(id: string): boolean {
   return elementStore.selectedElementIds.has(id)
 }
 
-// 开始拖拽元素
+// 开始拖拽移动元素
 function startDrag(el: Element, event: MouseEvent) {
   if (el.locked) return
 
@@ -131,6 +139,36 @@ function onDragEnd() {
   document.removeEventListener('mousemove', onDragMove)
   document.removeEventListener('mouseup', onDragEnd)
 }
+
+// 缩放处理
+function onResize(elementId: string, delta: { x?: number; y?: number; width?: number; height?: number }) {
+  const updates: Partial<Element> = {}
+
+  if (delta.x !== undefined) updates.x = delta.x
+  if (delta.y !== undefined) updates.y = delta.y
+  if (delta.width !== undefined) updates.width = delta.width
+  if (delta.height !== undefined) updates.height = delta.height
+
+  elementStore.updateElement(elementId, updates)
+}
+
+// 旋转处理
+function onRotate(elementId: string, angle: number) {
+  elementStore.updateElement(elementId, { rotation: angle })
+}
+
+// 判断元素类型
+function isTextElement(el: Element): el is import('@/types').TextElement {
+  return el.type === 'text'
+}
+
+function isShapeElement(el: Element): el is import('@/types').ShapeElement {
+  return el.type === 'shape'
+}
+
+function isLineElement(el: Element): el is import('@/types').LineElement {
+  return el.type === 'line'
+}
 </script>
 
 <template>
@@ -171,22 +209,11 @@ function onDragEnd() {
         @mouseleave="elementStore.setHoveredElement(null)"
       >
         <!-- 文本元素 -->
-        <div
-          v-if="el.type === 'text'"
-          class="w-full h-full flex items-center overflow-hidden"
-          :style="{
-            fontFamily: el.style.fontFamily,
-            fontSize: `${el.style.fontSize}px`,
-            fontWeight: el.style.fontWeight,
-            fontStyle: el.style.fontStyle,
-            color: el.style.color,
-            textAlign: el.style.textAlign,
-            textDecoration: el.style.textDecoration,
-            backgroundColor: el.style.backgroundColor,
-          }"
-        >
-          {{ el.content }}
-        </div>
+        <TextElement
+          v-if="isTextElement(el)"
+          :element="el"
+          :scale="scale"
+        />
 
         <!-- 图片元素 -->
         <div
@@ -219,24 +246,17 @@ function onDragEnd() {
         </div>
 
         <!-- 形状元素 -->
-        <div
-          v-else-if="el.type === 'shape'"
-          class="w-full h-full"
-          :style="{
-            backgroundColor: el.style.fill,
-            border: `${el.style.strokeWidth}px solid ${el.style.stroke}`,
-            borderRadius: el.shapeType === 'circle' ? '50%' : `${el.style.radius}px`,
-          }"
+        <ShapeElement
+          v-else-if="isShapeElement(el)"
+          :element="el"
+          :scale="scale"
         />
 
         <!-- 线条元素 -->
-        <div
-          v-else-if="el.type === 'line'"
-          class="w-full"
-          :style="{
-            height: `${el.style.strokeWidth}px`,
-            backgroundColor: el.style.stroke,
-          }"
+        <LineElement
+          v-else-if="isLineElement(el)"
+          :element="el"
+          :scale="scale"
         />
 
         <!-- 表格元素 -->
@@ -247,6 +267,20 @@ function onDragEnd() {
           表格 ({{ el.columns.length }}列)
         </div>
       </div>
+
+      <!-- 拖拽手柄（仅当单选时显示） -->
+      <DragHandle
+        v-if="singleSelectedElement && !singleSelectedElement.locked"
+        :element-id="singleSelectedElement.id"
+        :x="singleSelectedElement.x"
+        :y="singleSelectedElement.y"
+        :width="singleSelectedElement.width"
+        :height="singleSelectedElement.height"
+        :rotation="singleSelectedElement.rotation"
+        :scale="scale"
+        @resize="onResize"
+        @rotate="onRotate"
+      />
 
       <!-- 画布尺寸标注 -->
       <div class="absolute -bottom-6 left-1/2 -translate-x-1/2 text-xs text-gray-500">
