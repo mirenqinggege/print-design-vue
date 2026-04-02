@@ -121,7 +121,9 @@ export const useTemplateStore = defineStore('template', () => {
     isLoading.value = true
     try {
       currentTemplate.value.updatedAt = Date.now()
-      await db.saveTemplate(currentTemplate.value)
+      // 转换为普通对象，避免 Vue 响应式 Proxy 无法被 IndexedDB 序列化
+      const template = JSON.parse(JSON.stringify(currentTemplate.value))
+      await db.saveTemplate(template)
       isDirty.value = false
       // 更新列表
       await loadTemplateList()
@@ -137,7 +139,7 @@ export const useTemplateStore = defineStore('template', () => {
     if (!currentTemplate.value) return
 
     const newTemplate: Template = {
-      ...currentTemplate.value,
+      ...JSON.parse(JSON.stringify(currentTemplate.value)),
       id: generateId(),
       name,
       createdAt: Date.now(),
