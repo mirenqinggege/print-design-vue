@@ -192,10 +192,10 @@ function isTableElement(el: Element): el is import('@/types').TableElement {
 </script>
 
 <template>
-  <div class="flex items-center justify-center min-h-full">
+  <div class="flex items-center w-full h-full">
     <div
       v-if="templateStore.hasTemplate"
-      class="relative bg-white shadow-lg"
+      class="relative bg-white shadow-lg shrink-0"
       :style="{
         ...canvasStyle,
         backgroundImage: gridBackground,

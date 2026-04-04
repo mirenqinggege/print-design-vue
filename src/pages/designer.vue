@@ -3,7 +3,7 @@
  * 设计器主页面 - 三栏布局
  * 左：元素面板 | 中：画布 | 右：属性面板
  */
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { useTemplateStore } from '@/stores/template'
 import { useElementStore } from '@/stores/element'
 import { useDataSourceStore } from '@/stores/dataSource'
@@ -30,14 +30,13 @@ const scale = 4 // 1mm = 4px
 const scrollX = ref(0)
 const scrollY = ref(0)
 
-// 画布像素尺寸
-const canvasPixelSize = computed(() => {
-  const { width, height } = templateStore.templateSize
-  return {
-    width: width * scale,
-    height: height * scale,
-  }
-})
+// 可视区域尺寸
+const containerWidth = ref(0)
+const containerHeight = ref(0)
+const scrollContainerRef = ref<HTMLElement | null>(null)
+
+// ResizeObserver 用于监听可视区域尺寸
+let resizeObserver: ResizeObserver | null = null
 
 // 初始化
 onMounted(async () => {
@@ -50,6 +49,17 @@ onMounted(async () => {
   // 如果没有当前模板，创建一个新模板
   if (!templateStore.hasTemplate) {
     templateStore.newTemplate()
+  }
+
+  // 监听可视区域尺寸变化
+  resizeObserver = new ResizeObserver((entries) => {
+    for (const entry of entries) {
+      containerWidth.value = entry.contentRect.width
+      containerHeight.value = entry.contentRect.height
+    }
+  })
+  if (scrollContainerRef.value) {
+    resizeObserver.observe(scrollContainerRef.value)
   }
 })
 
@@ -121,6 +131,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
+  resizeObserver?.disconnect()
 })
 </script>
 
@@ -137,9 +148,9 @@ onUnmounted(() => {
       </DataSourcePanel>
 
       <!-- 中间画布区域（含标尺） -->
-      <main class="flex-1 flex flex-col overflow-hidden relative">
-        <!-- 标尺和画布容器 -->
-        <div class="flex-1 flex overflow-hidden">
+      <main class="flex-1 flex flex-col overflow-hidden">
+        <!-- 顶部标尺行 -->
+        <div class="flex flex-shrink-0">
           <!-- 左上角空白 -->
           <div v-if="rulerVisible" class="flex-shrink-0 w-6 h-6 bg-gray-100 border-b border-r border-gray-300" />
 
@@ -147,19 +158,20 @@ onUnmounted(() => {
           <Ruler
             v-if="rulerVisible"
             orientation="horizontal"
-            :length="canvasPixelSize.width + 100"
+            :length="containerWidth"
             :start-offset="-scrollX"
             :scale="1"
             :unit="scale"
           />
         </div>
 
-        <div class="flex-1 flex overflow-hidden absolute top-6 left-0">
+        <!-- 左侧标尺 + 画布滚动区域 -->
+        <div class="flex-1 flex min-h-0 overflow-hidden">
           <!-- 左侧标尺 -->
           <Ruler
             v-if="rulerVisible"
             orientation="vertical"
-            :length="canvasPixelSize.height + 100"
+            :length="containerHeight"
             :start-offset="-scrollY"
             :scale="1"
             :unit="scale"
@@ -167,7 +179,8 @@ onUnmounted(() => {
 
           <!-- 画布滚动区域 -->
           <div
-            class="flex-1 overflow-auto bg-gray-200 p-4"
+            ref="scrollContainerRef"
+            class="flex-1 min-w-0 min-h-0 overflow-auto bg-gray-200"
             @scroll="onScroll"
           >
             <Canvas />
