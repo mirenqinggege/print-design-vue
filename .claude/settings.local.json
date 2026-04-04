@@ -1,7 +1,9 @@
 {
   "permissions": {
     "allow": [
-      "Bash(pnpm add:*)"
+      "Bash(pnpm add:*)",
+      "mcp__excel-mcp__write_data_to_excel",
+      "mcp__excel-mcp__create_table"
     ]
   }
 }
