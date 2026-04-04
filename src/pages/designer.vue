@@ -137,7 +137,7 @@ onUnmounted(() => {
       </DataSourcePanel>
 
       <!-- 中间画布区域（含标尺） -->
-      <main class="flex-1 flex flex-col overflow-hidden">
+      <main class="flex-1 flex flex-col overflow-hidden relative">
         <!-- 标尺和画布容器 -->
         <div class="flex-1 flex overflow-hidden">
           <!-- 左上角空白 -->
@@ -154,7 +154,7 @@ onUnmounted(() => {
           />
         </div>
 
-        <div class="flex-1 flex overflow-hidden">
+        <div class="flex-1 flex overflow-hidden absolute top-6 left-0">
           <!-- 左侧标尺 -->
           <Ruler
             v-if="rulerVisible"
