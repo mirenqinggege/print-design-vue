@@ -22,3 +22,15 @@ contextBridge.exposeInMainWorld('ipcRenderer', {
   // You can expose other APTs you need here.
   // ...
 })
+
+// --------- Expose Print API to the Renderer process ---------
+contextBridge.exposeInMainWorld('electronPrint', {
+  getPrinters: () => ipcRenderer.invoke('print:get-printers'),
+  print: (options: unknown) => ipcRenderer.invoke('print:print', options),
+  printToPDF: (options: unknown) => ipcRenderer.invoke('print:print-to-pdf', options),
+  preview: (options: unknown) => ipcRenderer.invoke('print:preview', options),
+  getSettings: () => ipcRenderer.invoke('print:get-settings'),
+  setSettings: (settings: unknown) => ipcRenderer.invoke('print:set-settings', settings),
+  getQueue: () => ipcRenderer.invoke('print:get-queue'),
+  clearQueue: () => ipcRenderer.invoke('print:clear-queue'),
+})

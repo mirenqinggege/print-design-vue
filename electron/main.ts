@@ -2,6 +2,7 @@ import { app, BrowserWindow } from 'electron'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { setupPrintIPC, cleanupPrintIPC } from './print'
 
 const require = createRequire(import.meta.url)
 // require is used for CommonJS interop in Electron
@@ -55,6 +56,7 @@ function createWindow() {
 // for applications and their menu bar to stay active until the user quits
 // explicitly with Cmd + Q.
 app.on('window-all-closed', () => {
+  cleanupPrintIPC()
   if (process.platform !== 'darwin') {
     app.quit()
     win = null
@@ -69,4 +71,7 @@ app.on('activate', () => {
   }
 })
 
-app.whenReady().then(createWindow)
+app.whenReady().then(() => {
+  setupPrintIPC()
+  createWindow()
+})

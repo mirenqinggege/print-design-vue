@@ -433,6 +433,105 @@ export const useElementStore = defineStore('element', () => {
     return elements.value.find((el) => el.id === id)
   }
 
+  // ==================== 剪贴板操作 ====================
+
+  /** 剪贴板内容 */
+  let clipboard: Element[] = []
+
+  /**
+   * 复制选中元素到剪贴板
+   */
+  function copySelected(): void {
+    if (!hasSelection.value) return
+    clipboard = selectedElements.value.map((el) => JSON.parse(JSON.stringify(el)))
+  }
+
+  /**
+   * 粘贴剪贴板内容
+   */
+  function paste(): void {
+    if (clipboard.length === 0) return
+    const templateStore = useTemplateStore()
+    if (!templateStore.currentTemplate) return
+
+    const newElements: Element[] = []
+    const newIds: string[] = []
+
+    clipboard.forEach((el) => {
+      const newElement = {
+        ...JSON.parse(JSON.stringify(el)),
+        id: generateId(),
+        x: el.x + 5,
+        y: el.y + 5,
+        zIndex: Math.max(0, ...elements.value.map((e) => e.zIndex)) + 1,
+      } as Element
+      newElements.push(newElement)
+      newIds.push(newElement.id)
+    })
+
+    templateStore.setElements([...elements.value, ...newElements])
+
+    // 选中新粘贴的元素
+    clearSelection()
+    newIds.forEach((id) => selectedElementIds.value.add(id))
+  }
+
+  /**
+   * 剪切选中元素
+   */
+  function cutSelected(): void {
+    if (!hasSelection.value) return
+    copySelected()
+    deleteSelectedElements()
+  }
+
+  /**
+   * 复制选中元素（原地复制并选中）
+   */
+  function duplicateSelected(): void {
+    if (!hasSelection.value) return
+    const templateStore = useTemplateStore()
+    if (!templateStore.currentTemplate) return
+
+    const newElements: Element[] = []
+    const newIds: string[] = []
+
+    selectedElements.value.forEach((el) => {
+      const newElement = {
+        ...JSON.parse(JSON.stringify(el)),
+        id: generateId(),
+        x: el.x + 5,
+        y: el.y + 5,
+        zIndex: Math.max(0, ...elements.value.map((e) => e.zIndex)) + 1,
+      } as Element
+      newElements.push(newElement)
+      newIds.push(newElement.id)
+    })
+
+    templateStore.setElements([...elements.value, ...newElements])
+
+    // 选中新复制的元素
+    clearSelection()
+    newIds.forEach((id) => selectedElementIds.value.add(id))
+  }
+
+  /**
+   * 移动选中元素
+   * @param dx X 方向偏移量 (mm)
+   * @param dy Y 方向偏移量 (mm)
+   */
+  function moveSelected(dx: number, dy: number): void {
+    if (!hasSelection.value) return
+    const updates = selectedElements.value.map((el) => ({
+      id: el.id,
+      changes: {
+        x: el.x + dx,
+        y: el.y + dy,
+      },
+    }))
+    updateElements(updates)
+  }
+
   return {
     // 状态
     selectedElementIds,
@@ -464,5 +563,11 @@ export const useElementStore = defineStore('element', () => {
     bringForward,
     sendBackward,
     getElement,
+    // 剪贴板操作
+    copySelected,
+    paste,
+    cutSelected,
+    duplicateSelected,
+    moveSelected,
   }
 })
