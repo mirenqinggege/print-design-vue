@@ -20,7 +20,9 @@ import type {
   QRCodeElement,
   DataBinding,
   DataBindingType,
+  VisibilityRule,
 } from '@/types'
+import { visibilityTemplates } from '@/utils/visibilityEvaluator'
 
 const elementStore = useElementStore()
 const templateStore = useTemplateStore()
@@ -296,6 +298,68 @@ function getBindingDisplayText(): string {
     return binding.value
   }
   return binding.value
+}
+
+// ==================== 条件显示 ====================
+
+/** 条件显示启用状态 */
+const visibilityEnabled = ref(false)
+
+/** 条件表达式 */
+const visibilityExpression = ref('')
+
+/** 监听选中元素变化，初始化条件显示状态 */
+watch(selectedElement, (element) => {
+  if (element && element.visibilityRule) {
+    visibilityEnabled.value = element.visibilityRule.enabled
+    visibilityExpression.value = element.visibilityRule.expression
+  } else {
+    visibilityEnabled.value = false
+    visibilityExpression.value = ''
+  }
+})
+
+/** 更新条件显示启用状态 */
+function updateVisibilityEnabled(enabled: boolean) {
+  if (!selectedElement.value) return
+  pushState()
+  visibilityEnabled.value = enabled
+  applyVisibilityRule()
+}
+
+/** 更新条件表达式 */
+function updateVisibilityExpression(expression: string) {
+  if (!selectedElement.value) return
+  visibilityExpression.value = expression
+}
+
+/** 应用条件显示规则 */
+function applyVisibilityRule() {
+  if (!selectedElement.value) return
+  pushState()
+  const rule: VisibilityRule = {
+    enabled: visibilityEnabled.value,
+    expression: visibilityExpression.value,
+  }
+  elementStore.updateElement(selectedElement.value.id, { visibilityRule: rule })
+}
+
+/** 清除条件显示规则 */
+function clearVisibilityRule() {
+  if (!selectedElement.value) return
+  pushState()
+  visibilityEnabled.value = false
+  visibilityExpression.value = ''
+  elementStore.updateElement(selectedElement.value.id, { visibilityRule: undefined })
+}
+
+/** 选择条件模板 */
+function selectVisibilityTemplate(template: typeof visibilityTemplates[0]) {
+  visibilityExpression.value = template.expression
+  if (!visibilityEnabled.value) {
+    visibilityEnabled.value = true
+  }
+  applyVisibilityRule()
 }
 </script>
 
@@ -939,10 +1003,64 @@ function getBindingDisplayText(): string {
         </div>
       </div>
 
-      <!-- 显示条件（占位） -->
+      <!-- 显示条件 -->
       <div class="mb-6">
         <h3 class="text-xs font-medium text-gray-500 uppercase mb-3">显示条件</h3>
-        <p class="text-sm text-gray-400">设置元素显示规则</p>
+
+        <!-- 启用开关 -->
+        <label class="flex items-center gap-2 mb-3">
+          <input
+            type="checkbox"
+            :checked="visibilityEnabled"
+            @change="updateVisibilityEnabled(($event.target as HTMLInputElement).checked)"
+          >
+          <span class="text-xs text-gray-600">启用条件显示</span>
+        </label>
+
+        <!-- 表达式输入 -->
+        <div v-if="visibilityEnabled" class="space-y-3">
+          <label class="block">
+            <span class="text-xs text-gray-600">条件表达式</span>
+            <input
+              type="text"
+              class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+              :value="visibilityExpression"
+              placeholder="如: amount > 100"
+              @change="updateVisibilityExpression(($event.target as HTMLInputElement).value)"
+              @blur="applyVisibilityRule"
+            >
+          </label>
+          <p class="text-xs text-gray-400">
+            支持比较运算: &gt;, &lt;, &gt;=, &lt;=, ===, !== &nbsp;|&nbsp;
+            逻辑运算: &amp;&amp;, ||, !
+          </p>
+
+          <!-- 常用模板 -->
+          <label class="block">
+            <span class="text-xs text-gray-600">常用模板</span>
+            <select
+              class="w-full mt-1 px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+              @change="($event.target as HTMLSelectElement).value && selectVisibilityTemplate(visibilityTemplates[Number(($event.target as HTMLSelectElement).value)])"
+            >
+              <option value="">选择模板...</option>
+              <option
+                v-for="(template, index) in visibilityTemplates"
+                :key="index"
+                :value="index"
+              >
+                {{ template.label }}
+              </option>
+            </select>
+          </label>
+
+          <!-- 清除按钮 -->
+          <button
+            class="w-full px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 rounded border border-red-200"
+            @click="clearVisibilityRule"
+          >
+            清除条件
+          </button>
+        </div>
       </div>
     </div>
 

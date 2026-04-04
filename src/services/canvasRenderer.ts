@@ -16,6 +16,7 @@ import type {
   Template,
 } from '@/types'
 import { evaluate } from '@/utils/expressionEngine'
+import { evaluateVisibilityRule } from '@/utils/visibilityEvaluator'
 
 /**
  * 纸张预设配置（mm 转 px 的 DPI 系数）
@@ -39,6 +40,11 @@ async function renderElement(element: Element, data: Record<string, any>, scale:
 
   // 如果元素不可见，返回空字符串
   if (!visible) return ''
+
+  // 条件显示判断
+  if (!evaluateVisibilityRule(element.visibilityRule, data)) {
+    return ''
+  }
 
   // 计算变换样式
   const transform = rotation !== 0 ? `transform: rotate(${rotation}deg); transform-origin: center center;` : ''

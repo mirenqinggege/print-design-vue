@@ -1,7 +1,10 @@
 /**
  * 表达式引擎
  * 支持简单模板表达式解析和求值
+ * 支持条件表达式和脚本计算
  */
+
+import { evaluate as mathEvaluate } from 'mathjs'
 
 /**
  * 格式化函数类型
@@ -246,4 +249,72 @@ export function evaluateBatch(
   dataArray: Record<string, any>[]
 ): string[] {
   return dataArray.map((data) => evaluate(template, data))
+}
+
+// ==================== 条件表达式与脚本计算 ====================
+
+/**
+ * 条件表达式求值
+ * 支持比较运算符: >, <, >=, <=, ===, !==, ==, !=
+ * 支持逻辑运算符: &&, ||, !
+ * @param expression 条件表达式，如 "amount > 100" 或 "status === 'paid'"
+ * @param data 数据对象
+ * @returns 布尔值
+ */
+export function evaluateCondition(
+  expression: string,
+  data: Record<string, any> = {}
+): boolean {
+  if (!expression || !expression.trim()) return true
+
+  try {
+    // 使用 mathjs 求值
+    const result = mathEvaluate(expression, data)
+    return Boolean(result)
+  } catch {
+    // 求值失败，返回 false
+    console.warn(`条件表达式求值失败: ${expression}`)
+    return false
+  }
+}
+
+/**
+ * 脚本表达式求值
+ * 支持数学运算: +, -, *, /, %, ^
+ * 支持数学函数: sin, cos, tan, sqrt, abs, round, ceil, floor, log, exp 等
+ * @param expression 计算表达式，如 "price * quantity" 或 "amount * 0.1"
+ * @param data 数据对象
+ * @returns 计算结果
+ */
+export function evaluateScript(
+  expression: string,
+  data: Record<string, any> = {}
+): any {
+  if (!expression || !expression.trim()) return null
+
+  try {
+    // 使用 mathjs 求值
+    const result = mathEvaluate(expression, data)
+    return result
+  } catch {
+    // 求值失败，返回 null
+    console.warn(`脚本表达式求值失败: ${expression}`)
+    return null
+  }
+}
+
+/**
+ * 获取字段值
+ * 支持嵌套路径，如 "order.item.price"
+ * @param fieldPath 字段路径
+ * @param data 数据对象
+ * @returns 字段值
+ */
+export function evaluateField(
+  fieldPath: string,
+  data: Record<string, any> = {}
+): any {
+  if (!fieldPath || !fieldPath.trim()) return undefined
+
+  return getNestedValue(data, fieldPath)
 }
