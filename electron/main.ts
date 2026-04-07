@@ -35,6 +35,7 @@ function createWindow() {
     height: 900,
     title: '标签设计师',
     icon: path.join(process.env.VITE_PUBLIC, 'icon.png'),
+    autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.mjs'),
     },
