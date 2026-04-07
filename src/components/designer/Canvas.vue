@@ -192,105 +192,53 @@ function isTableElement(el: Element): el is import('@/types').TableElement {
 </script>
 
 <template>
-  <div class="flex items-center w-full h-full">
-    <div
-      v-if="templateStore.hasTemplate"
-      class="relative bg-white shadow-lg shrink-0"
-      :style="{
-        ...canvasStyle,
-        backgroundImage: gridBackground,
-        backgroundSize: `${gridSize * scale}px ${gridSize * scale}px`,
-      }"
-      @dragover="onDragOver"
-      @drop="onDrop"
-      @click="clearSelection"
-    >
+  <div class="flex w-full h-full">
+    <div v-if="templateStore.hasTemplate" class="relative bg-white shadow-lg shrink-0" :style="{
+      ...canvasStyle,
+      backgroundImage: gridBackground,
+      backgroundSize: `${gridSize * scale}px ${gridSize * scale}px`,
+    }" @dragover="onDragOver" @drop="onDrop" @click="clearSelection">
       <!-- 元素渲染 -->
-      <div
-        v-for="el in elementStore.elements"
-        :key="el.id"
-        class="absolute cursor-move select-none"
-        :class="[
-          el.locked ? 'pointer-events-none' : '',
-          isSelected(el.id) ? 'ring-2 ring-blue-500 ring-offset-1' : 'hover:ring-1 hover:ring-blue-300',
-          !el.visible ? 'opacity-50' : '',
-        ]"
-        :style="{
+      <div v-for="el in elementStore.elements" :key="el.id" class="absolute cursor-move select-none" :class="[
+        el.locked ? 'pointer-events-none' : '',
+        isSelected(el.id) ? 'ring-2 ring-blue-500 ring-offset-1' : 'hover:ring-1 hover:ring-blue-300',
+        !el.visible ? 'opacity-50' : '',
+      ]" :style="{
           left: `${el.x * scale}px`,
           top: `${el.y * scale}px`,
           width: `${el.width * scale}px`,
           height: `${el.height * scale}px`,
           transform: `rotate(${el.rotation}deg)`,
           zIndex: el.zIndex,
-        }"
-        @mousedown="startDrag(el, $event)"
-        @click.stop="selectElement(el.id, $event)"
-        @mouseenter="elementStore.setHoveredElement(el.id)"
-        @mouseleave="elementStore.setHoveredElement(null)"
-      >
+        }" @mousedown="startDrag(el, $event)" @click.stop="selectElement(el.id, $event)"
+        @mouseenter="elementStore.setHoveredElement(el.id)" @mouseleave="elementStore.setHoveredElement(null)">
         <!-- 文本元素 -->
-        <TextElement
-          v-if="isTextElement(el)"
-          :element="el"
-          :scale="scale"
-        />
+        <TextElement v-if="isTextElement(el)" :element="el" :scale="scale" />
 
         <!-- 图片元素 -->
-        <ImageElement
-          v-else-if="isImageElement(el)"
-          :element="el"
-          :scale="scale"
-        />
+        <ImageElement v-else-if="isImageElement(el)" :element="el" :scale="scale" />
 
         <!-- 条形码元素 -->
-        <BarcodeElement
-          v-else-if="isBarcodeElement(el)"
-          :element="el"
-          :scale="scale"
-        />
+        <BarcodeElement v-else-if="isBarcodeElement(el)" :element="el" :scale="scale" />
 
         <!-- 二维码元素 -->
-        <QRCodeElement
-          v-else-if="isQRCodeElement(el)"
-          :element="el"
-          :scale="scale"
-        />
+        <QRCodeElement v-else-if="isQRCodeElement(el)" :element="el" :scale="scale" />
 
         <!-- 形状元素 -->
-        <ShapeElement
-          v-else-if="isShapeElement(el)"
-          :element="el"
-          :scale="scale"
-        />
+        <ShapeElement v-else-if="isShapeElement(el)" :element="el" :scale="scale" />
 
         <!-- 线条元素 -->
-        <LineElement
-          v-else-if="isLineElement(el)"
-          :element="el"
-          :scale="scale"
-        />
+        <LineElement v-else-if="isLineElement(el)" :element="el" :scale="scale" />
 
         <!-- 表格元素 -->
-        <TableElement
-          v-else-if="isTableElement(el)"
-          :element="el"
-          :scale="scale"
-        />
+        <TableElement v-else-if="isTableElement(el)" :element="el" :scale="scale" />
       </div>
 
       <!-- 拖拽手柄（仅当单选时显示） -->
-      <DragHandle
-        v-if="singleSelectedElement && !singleSelectedElement.locked"
-        :element-id="singleSelectedElement.id"
-        :x="singleSelectedElement.x"
-        :y="singleSelectedElement.y"
-        :width="singleSelectedElement.width"
-        :height="singleSelectedElement.height"
-        :rotation="singleSelectedElement.rotation"
-        :scale="scale"
-        @resize="onResize"
-        @rotate="onRotate"
-      />
+      <DragHandle v-if="singleSelectedElement && !singleSelectedElement.locked" :element-id="singleSelectedElement.id"
+        :x="singleSelectedElement.x" :y="singleSelectedElement.y" :width="singleSelectedElement.width"
+        :height="singleSelectedElement.height" :rotation="singleSelectedElement.rotation" :scale="scale"
+        @resize="onResize" @rotate="onRotate" />
 
       <!-- 画布尺寸标注 -->
       <div class="absolute -bottom-6 left-1/2 -translate-x-1/2 text-xs text-gray-500">
@@ -299,10 +247,7 @@ function isTableElement(el: Element): el is import('@/types').TableElement {
     </div>
 
     <!-- 无模板提示 -->
-    <div
-      v-else
-      class="text-gray-400 text-sm"
-    >
+    <div v-else class="text-gray-400 text-sm">
       请先创建或打开模板
     </div>
   </div>

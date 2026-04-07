@@ -150,39 +150,23 @@ onUnmounted(() => {
       <!-- 中间画布区域（含标尺） -->
       <main class="flex-1 flex flex-col overflow-hidden">
         <!-- 顶部标尺行 -->
-        <div class="flex flex-shrink-0">
+        <div class="flex shrink-0">
           <!-- 左上角空白 -->
-          <div v-if="rulerVisible" class="flex-shrink-0 w-6 h-6 bg-gray-100 border-b border-r border-gray-300" />
+          <div v-if="rulerVisible" class="shrink-0 w-6 h-6 bg-gray-100 border-b border-r border-gray-300" />
 
           <!-- 顶部标尺 -->
-          <Ruler
-            v-if="rulerVisible"
-            orientation="horizontal"
-            :length="containerWidth"
-            :start-offset="-scrollX"
-            :scale="1"
-            :unit="scale"
-          />
+          <Ruler v-if="rulerVisible" orientation="horizontal" :length="containerWidth" :start-offset="-scrollX"
+            :scale="1" :unit="scale" />
         </div>
 
         <!-- 左侧标尺 + 画布滚动区域 -->
         <div class="flex-1 flex min-h-0 overflow-hidden">
           <!-- 左侧标尺 -->
-          <Ruler
-            v-if="rulerVisible"
-            orientation="vertical"
-            :length="containerHeight"
-            :start-offset="-scrollY"
-            :scale="1"
-            :unit="scale"
-          />
+          <Ruler v-if="rulerVisible" orientation="vertical" :length="containerHeight" :start-offset="-scrollY"
+            :scale="1" :unit="scale" />
 
           <!-- 画布滚动区域 -->
-          <div
-            ref="scrollContainerRef"
-            class="flex-1 min-w-0 min-h-0 overflow-auto bg-gray-200"
-            @scroll="onScroll"
-          >
+          <div ref="scrollContainerRef" class="flex-1 min-w-0 min-h-0 overflow-auto bg-gray-200" @scroll="onScroll">
             <Canvas />
           </div>
         </div>
